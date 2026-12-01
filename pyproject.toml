@@ -1,0 +1,12 @@
+[project]
+name = "prime-problem"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=2.4.6",
+    "openpyxl>=3.1.5",
+    "pandas>=3.1.2",
+    "scikit-learn>=1.9.1",
+]

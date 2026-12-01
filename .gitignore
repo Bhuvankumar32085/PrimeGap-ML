@@ -1,0 +1,19 @@
+# Virtual environments
+.venv/
+venv/
+
+# Python cache & build artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Generated model binary (auto-created by running train/predict)
+model.joblib
+
+# Unused local sample dataset (excluded from Git)
+first_1000_prime_numbers_and_differences.xlsx
+
+# OS files
+.DS_Store
+Thumbs.db
