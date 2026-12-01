@@ -1,113 +1,113 @@
 # Next Prime Predictor (Hybrid ML + Math)
 
-Yeh project ek **Supervised Machine Learning + Mathematical Verification (Hybrid)** system hai jo kisi bhi integer $X$ (especially ek Prime Number) ko input lekar uske turant baad aane wala **Next Prime Number** predict aur verify karta hai.
+This project is a **Supervised Machine Learning + Mathematical Verification (Hybrid)** system that takes any integer $X$ (typically a prime number), predicts the gap $\hat{y}$ to the next prime, and outputs the verified **Next Prime Number**.
 
 ---
 
-## 1. Is Project / Model Ka Main Motive Kya Hai?
+## 1. Main Goal & Motivation
 
-Hamara core goal bahut simple hai:
+The core objective of this project is straightforward:
 
 $$\text{Next Prime} = X + \hat{y}$$
 
-Jahan:
-- **$X$ (Input):** Koi number (jaise ek Prime Number `31`, `1020389`, ya koi bhi integer `32`).
-- **$\hat{y}$ (Predicted Gap / Difference):** $X$ aur agle prime ke beech ka fasla.
-- **Final Output:** $X + \hat{y}$, yaani agla prime number.
+Where:
+- **$X$ (Input):** An integer (e.g., a prime number like `31`, `1020389`, or even a non-prime like `32`).
+- **$\hat{y}$ (Predicted Gap / Difference):** The distance between $X$ and the next prime number.
+- **Final Output:** $X + \hat{y}$, which is the exact next prime greater than $X$.
 
-### Example:
-- Agar input diya **$X = 31$**
-- Model predict kare **$\hat{y} = 6$**
-- Toh output hoga: **$31 + 6 = 37$** (jo ki `31` ke baad agla prime number hai).
+### Simple Example:
+- Input: **$X = 31$**
+- Predicted gap: **$\hat{y} = 6$**
+- Output: **$31 + 6 = 37$** (the next prime after `31`).
 
 ---
 
-## 2. Dataset Aur Train-Test Split
+## 2. Dataset & Train-Test Split
 
 - **File used:** `first_100000_prime_numbers_and_differences.xlsx`
-- **Data range:**
-  - Total rows: `100,000` primes (`2` se lekar `1,299,709` tak).
-  - Minimum gap: `1` (sirf `2 -> 3` ke liye).
+- **Dataset summary:**
+  - Total rows: `100,000` primes (from `2` up to `1,299,709`).
+  - Minimum gap: `1` (only for `2 -> 3`).
   - Median gap: `10` | Mean gap: `12.997` | Maximum gap: `114`.
-- **`Prime Number = 2` ko alag handle kiya gaya hai:**
-  - `2` akela **even prime** hai jiska agla prime `3` hai (gap = `1`, odd).
-  - `2` ke baad jitne bhi primes hain (`3, 5, 7, 11, ...`), wo sab **odd** hote hain. Do odd numbers ka difference hamesha **even** (`2, 4, 6, 8, ...`) hota hai. Isliye training `Prime Number > 2` (`99,999` rows) par hoti hai.
+- **Why `Prime Number = 2` is handled separately:**
+  - `2` is the only **even** prime number, so `2 -> 3` is the only odd gap (`1`).
+  - Every prime greater than `2` (`3, 5, 7, 11, ...`) is **odd**, and the difference between two odd numbers is always **even** (`2, 4, 6, 8, ...`). Therefore, the ML model trains on `Prime Number > 2` (`99,999` rows), while `X <= 2` is handled directly by exact rules.
 - **80:20 Sequential Split (`shuffle=False`):**
-  - **Training set (80%):** Pehle ~`80,000` primes (`3` se `~1,020,379` tak).
-  - **Test set (20%):** Aakhri `20,000` bade unseen primes (`1,020,389` se `1,299,709` tak).
-  - `shuffle=False` rakhne ka matlab hai ki hum model ko **future / unseen bade numbers** par honestly test kar rahe hain.
+  - **Training set (80%):** First ~`80,000` primes (`3` up to `~1,020,379`).
+  - **Test set (20%):** Last `20,000` larger unseen primes (`1,020,389` up to `1,299,709`).
+  - Using `shuffle=False` tests whether the model genuinely generalizes to **larger, unseen numbers** rather than memorizing nearby numbers.
 
 ---
 
-## 3. Shuru Mein Model Kyu Fail Ho Raha Tha? (Aur Kaise Improve Hua)
+## 3. Why the Initial Algorithm Failed (and How It Evolved)
 
 ### Stage 1: Baseline Random Forest (`X = Prime Number` only)
-- Pehle model ko sirf ek raw column `Prime Number` diya gaya tha aur `shuffle=False` tha.
-- **Problem:** Decision Tree / Random Forest training range (`<= 1,020,379`) ke bahar **extrapolate** nahi kar sakte. Test set ke saare primes `1,020,389+` the, isliye har test row ek hi leaf mein gayi aur model har baar same constant **`14.029888`** predict karne laga (`R2 = -0.00003`).
+- Initially, the model received only one raw column (`Prime Number`) with `shuffle=False`.
+- **Problem:** Tree-based models (Random Forest, Gradient Boosting) **cannot extrapolate** beyond the maximum value seen during training (`<= 1,020,379`). Every test prime (`>= 1,020,389`) fell into the exact same leaf node and predicted the exact same constant **`14.029888`** (`R2 = -0.00003`).
 
 ### Stage 2: Number-Theoretic Features + Regression (`HistGradientBoostingRegressor`)
-- Raw number ki jagah `log(p)`, modulo features (`p % 6`, `p % 30`, ...), aur small-prime sieve features add kiye.
-- **Result:** `R2` `0` se **`0.249`** par aaya aur `MAE` `8.67` se **`7.06`** par gira.
-- **Nayi problem:** Regression **average** gap predict karti hai. Jab valid gaps `6` ya `12` hon, toh unka average `10` ya `14` aata hai — jo kai baar **3 ya 5 se katne wale dead numbers** bana deta hai (jaise `1020541 + 14 = 1020555`, jo `5` se divisible hai!). Isliye Exact Match sirf **`6.99%`** tha.
+- Replaced raw `Prime Number` with scale-invariant features: `log(p)`, modular remainders (`p % 6`, `p % 30`, ...), and small-prime sieve flags.
+- **Result:** `R2` jumped from `~0` to **`0.249`**, and `MAE` dropped from `8.67` to **`7.06`**.
+- **Remaining problem:** Regression predicts the **average** gap. When valid gaps are `6` or `12`, their average lands near `10` or `14` — often creating obvious multiples of `3` or `5` (for example, `1020541 + 14 = 1020555`, which ends in `5`!). As a result, Exact Match was only **`6.99%`**.
 
 ### Stage 3: Candidate Scoring `(p, k)` + Hybrid Verification (Current System)
-- Averaging band karke model ko sikhaya gaya ki **har valid candidate `(p, k)` ko score kare** ki kya `p + k` agla prime ho sakta hai.
-- Isse **Pure ML Exact Match `68.58%`** (aur **Top-5 Hit `99.66%`**) pahunch gaya, aur **Miller-Rabin verification** jodne se **Hybrid Exact Match `100.00%`** ho gaya!
+- Instead of averaging gaps, the model scores **each valid surviving candidate `(p, k)`** individually.
+- This lifted **Pure ML Exact Match to `68.58%`** (and **Top-5 Hit Rate to `99.66%`**), and adding **Miller-Rabin verification** brought the **Hybrid Exact Match to `100.00%`**.
 
 ---
 
-## 4. Non-Math Background Ke Liye Har Math Concept Ki Aasaan Samajh
+## 4. Every Math Concept Explained Simply (For Non-Math Readers)
 
-### 1) Prime Number Aur Prime Gap ($y$) Kya Hai?
-- **Prime Number:** Aisa whole number (`> 1`) jo sirf `1` aur khud se divide hota ho (jaise `2, 3, 5, 7, 11, 13, 17, 31, 37`).
-- **Composite Number:** Jo kisi aur number se bhi divide ho jaye (jaise `15 = 3 × 5`, `33 = 3 × 11`).
-- **Prime Gap:** Do lagatar primes ke beech ka difference. Jaise `31` ke baad agla prime `37` hai, toh gap $= 37 - 31 = 6$.
+### 1) Prime Number & Prime Gap ($y$)
+- **Prime Number:** A whole number greater than `1` that can only be divided evenly by `1` and itself (e.g., `2, 3, 5, 7, 11, 13, 17, 31, 37`).
+- **Composite Number:** A number that has other divisors (e.g., `15 = 3 × 5`, `33 = 3 × 11`).
+- **Prime Gap:** The distance between two consecutive primes. Since `37` is the next prime after `31`, the prime gap is $37 - 31 = 6$.
 
-### 2) Logarithm ($\ln(X)$ / `log_prime`) Aur Prime Number Theorem
-- Jaise-jaise numbers bade hote jate hain, primes **door-door** hote jate hain (yaani gaps bade hote jate hain).
-- Math ka ek famous theorem (**Prime Number Theorem**) kehta hai ki number $X$ ke aas-paas primes ka average gap lagbhag $\ln(X)$ (natural log of $X$) hota hai:
-  - $X = 31$ ke paas $\ln(31) \approx 3.43$ (chhote gaps common hain, jaise `2, 4, 6`).
-  - $X = 1,000,000$ ke paas $\ln(10^6) \approx 13.82$ (average gap `14` ke aas-paas hota hai).
-- **`k_over_log_prime` ($k / \ln X$):** Yeh batata hai ki candidate gap $k$, us region ke average gap ke muqable kitna chhota ya bada hai. Yeh model ko chhote aur bade dono numbers par ek hi scale par sochne deta hai.
+### 2) Logarithm ($\ln(X)$ / `log_prime`) & the Prime Number Theorem
+- As numbers grow larger, primes become **more spread out**, meaning average gaps get larger.
+- A famous result in mathematics (**Prime Number Theorem**) states that near a number $X$, the average gap between primes is approximately $\ln(X)$ (the natural logarithm of $X$):
+  - Near $X = 31$, $\ln(31) \approx 3.43$ (small gaps like `2, 4, 6` are common).
+  - Near $X = 1,000,000$, $\ln(10^6) \approx 13.82$ (average gap is around `14`).
+- **`k_over_log_prime` ($k / \ln X$):** Measures whether a candidate gap $k$ is small or large *relative to the local average* around $X$. This helps the model work consistently across both small and large numbers.
 
 ### 3) Modulo / Remainder (`%` — Clock Arithmetic)
-Modulo (`A % B`) ka matlab hai: **`A` ko `B` se divide karne par jo remainder (baki) bache**.
-- Jaise `31 % 6 = 1` (kyunki $6 \times 5 = 30$, aur `1` bacha).
-- **Yeh itna powerful kyu hai?**
-  - `3` se bade saare primes ko `6` se divide karne par remainder hamesha sirf **`1` ya `5`** bachta hai (`2, 3, 4` remainder wale numbers `2` ya `3` se kat jate hain).
-  - Agar $X \% 6 = 1$ hai (jaise `31`), toh $X + 2$ (`33`) ka remainder `3` hoga — matlab wo **pakka `3` se katega** aur kabhi prime nahi ho sakta!
-  - Isi tarah `30 = 2 × 3 × 5` aur `210 = 2 × 3 × 5 × 7` ke remainders (`p_mod_6`, `p_mod_30`, `p_mod_210`, `cand_mod_6`, `cand_mod_30`) model ko pattern dikhate hain ki kaunse gaps `2, 3, 5, 7` se bach kar prime ban sakte hain.
+Modulo (`A % B`) simply means: **the remainder left over after dividing `A` by `B`**.
+- Example: `31 % 6 = 1` (because $6 \times 5 = 30$, with `1` left over).
+- **Why it matters:**
+  - Every prime greater than `3` leaves a remainder of either **`1` or `5`** when divided by `6` (numbers with remainders `0, 2, 3, 4` are divisible by `2` or `3`).
+  - If $X \% 6 = 1$ (like `31`), then $X + 2$ (`33`) has remainder `3`, so it is **guaranteed to be divisible by `3`** and can never be prime!
+  - Using remainders for `6`, `30` (`2 × 3 × 5`), and `210` (`2 × 3 × 5 × 7`) — namely `p_mod_6`, `p_mod_30`, `p_mod_210`, `cand_mod_6`, `cand_mod_30` — lets the model spot divisibility patterns immediately.
 
 ### 4) Sieve / Small-Prime Elimination (`SIEVE_PRIMES` up to `199`)
-- Socho tumhare paas `X` ke aage `60` possible even gaps hain (`2, 4, 6, ..., 120`).
-- Agar hum pehle hi check kar lein ki `X + k` chhote primes (`3, 5, 7, 11, ..., 199`) mein se kisi se divide hota hai ya nahi:
-  - Jo divide ho gaya, wo **pakka prime nahi hai** — use turant reject kar do!
-  - Jo in sabse bach gaya, use hum **Survivor (Candidate)** kehte hain.
-- **Note:** Agar `X + k` khud chhota prime ho (jaise `3 + 2 = 5`), toh `candidates == q` check use bachaye rakhta hai taaki wo galti se reject na ho.
+- Suppose we consider `60` even candidate offsets after $X$: `2, 4, 6, ..., 120`.
+- Before running ML, we check whether `X + k` is divisible by any small prime (`3, 5, 7, 11, ..., 199`):
+  - If it is divisible, it is **definitely composite**, so we discard it immediately.
+  - Any offset `k` that passes all checks is called a **Survivor**.
+- *(Edge-case guard: if `X + k` itself equals a small prime `q` — e.g., `3 + 2 = 5` — the `(candidates == q)` check keeps it alive.)*
 
 ### 5) Survivor Features (`survivor_rank`, `gap_from_prev_survivor`, `total_survivors_120`)
-- **`survivor_rank`:** Maan lo `X = 31` ke baad `33` (`+2`, 3 se kata) aur `35` (`+4`, 5 se kata) reject ho gaye, aur `37` (`+6`) pehla number hai jo bacha — toh `k = 6` ka `survivor_rank = 1` hai. Agla survivor `rank = 2`, uske baad `rank = 3`, etc.
-  - Jitna chhota `survivor_rank` (`1` ya `2`), uske agla prime hone ka chance sabse zyada hota hai!
-- **`gap_from_prev_survivor`:** Pichle bache hue survivor aur current survivor ke beech kitna gap hai.
-- **`total_survivors_120`:** `X + 2` se `X + 120` ke beech total kitne candidates small-prime sieve se bach paye (yeh region ki local prime density dikhata hai).
+- **`survivor_rank`:** Suppose after `X = 31`, `33` (`+2`, divisible by `3`) and `35` (`+4`, divisible by `5`) are eliminated, and `37` (`+6`) is the first number to survive. Then `k = 6` has `survivor_rank = 1`. The next surviving candidate gets `rank = 2`, and so on.
+  - Lower `survivor_rank` (`1` or `2`) has the highest chance of being the actual next prime.
+- **`gap_from_prev_survivor`:** Distance between the current surviving candidate and the previous surviving candidate.
+- **`total_survivors_120`:** How many candidates survive between `X + 2` and `X + 120`, measuring local prime density.
 
-### 6) Candidate Scoring `(p, k)`, Logit aur Sigmoid Kya Hai?
-- **`HistGradientBoostingClassifier`:** Yeh ek tree-based ML algorithm hai jo galtiyon se seekhte hue hundreds of decision trees banata hai. Har candidate `(X, k)` ko dekh kar yeh ek score deta hai ki `X + k` agla prime hoga (`1`) ya nahi (`0`).
+### 6) Candidate Scoring `(p, k)`, Logit, Sigmoid & `argmax`
+- **`HistGradientBoostingClassifier`:** A tree-based ML algorithm that builds an ensemble of decision trees to score each surviving `(X, k)` pair with a probability between `0` and `1` of `X + k` being the next prime.
 - **Logit & Sigmoid:**
-  - Linear equation pehle ek raw score (`logit`) nikalti hai jo $-\infty$ se $+\infty$ kuch bhi ho sakta hai.
-  - **Sigmoid function** $\sigma(z) = \frac{1}{1 + e^{-z}}$ us raw score ko `0` se `1` (yaani `0%` se `100%` probability) mein badal deta hai.
-- **`argmax`:** Jitne bhi surviving candidates hain, unme se jis `k` ki probability **sabse zyada** ho, ML use apna Top-1 guess (`y_hat_ML`) maanti hai.
+  - A linear formula produces a raw score (`logit`) ranging from $-\infty$ to $+\infty$.
+  - The **Sigmoid function** $\sigma(z) = \frac{1}{1 + e^{-z}}$ converts that raw score into a probability between `0` and `1` (`0%` to `100%`).
+- **`argmax`:** Picks the surviving offset `k` with the **highest predicted probability** as the ML Top-1 prediction ($\hat{y}_{\text{ML}}$).
 
-### 7) Miller-Rabin Primality Test (`is_prime`) Kya Hai?
-- Kisi bade number (jaise `1020401` ya `10^15`) ko prime check karne ke liye `2` se $\sqrt{N}$ tak har number se divide karna slow hota hai.
-- **Miller-Rabin** ek smart mathematical test hai jo modular power (`pow(a, d, n)`) use karke microseconds mein bata deta hai ki number composite hai ya prime.
-- **Deterministic 64-bit Guarantee:** Normally Miller-Rabin probabilistic hota hai, par mathematics mein proven hai ki agar hum **`12` specific base primes** `(2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37)` check karein, toh har 64-bit integer ($< 1.84 \times 10^{19}$, aur actually $3.317 \times 10^{24}$ tak) ke liye iska result **100% deterministic (zero error)** hota hai.
+### 7) Deterministic Miller-Rabin Primality Test (`is_prime`)
+- Testing a large number by dividing it by every number up to $\sqrt{N}$ is slow.
+- **Miller-Rabin** is a fast number-theoretic test using modular exponentiation (`pow(a, d, n)`) that checks primality in microseconds.
+- **100% Deterministic Guarantee for 64-bit Integers:** While Miller-Rabin is probabilistic in general, it is mathematically proven that testing the **12 prime bases** `(2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37)` produces **zero false positives (100% exact)** for every 64-bit integer (in fact, up to $3.317 \times 10^{24}$).
 
 ---
 
-## 5. Trained Model Ki Equation Aur Decision Logic
+## 5. Trained Model Equations & Decision Logic
 
-Tree models (`HistGradientBoostingClassifier`) seedhe ek algebra equation nahi banate — wo `if / else` trees ka ensemble hote hain. Isliye `uv run main.py equation` command **3 cheezein** dikhati hai:
+Tree ensembles (`HistGradientBoostingClassifier`) make decisions using `if / else` splits rather than a single algebraic equation. Therefore, `uv run main.py equation` displays **three complementary views**:
 
 ### A. Master Pipeline Equations
 1. **Candidate Probability:**
@@ -117,8 +117,8 @@ Tree models (`HistGradientBoostingClassifier`) seedhe ek algebra equation nahi b
 3. **Hybrid Final Output:**
    $$\text{Next Prime} = X + \hat{y}_{\text{verified}}$$
 
-### B. Learned Logistic Surrogate Equation (Explicit Mathematical Formula)
-Model ke behavior ko readable equation mein dekhne ke liye ek Logistic Regression surrogate fit kiya gaya hai (raw feature units mein):
+### B. Learned Logistic Surrogate Equation (Explicit Formula in Raw Units)
+A Logistic Regression surrogate fitted on the exact same candidate features gives an explicit algebraic formula:
 
 $$\begin{aligned}
 \text{logit}(P) &= +8.269304 \\
@@ -137,21 +137,21 @@ $$\begin{aligned}
 
 $$P(\text{Next Prime} = X + k) = \frac{1}{1 + e^{-\text{logit}(P)}}$$
 
-**Is equation ka simple matlab:**
-- **`-2.180692 * survivor_rank` (Negative weight):** Jaise hi `survivor_rank` badhta hai (`1 -> 2 -> 3`), probability tezi se girti hai. Yaani pehle survivors ke prime hone ka chance sabse high hai.
-- **`-3.687346 * k_over_log_prime` (Negative weight):** Agar gap $k$ us region ke average $\ln(X)$ se bahut bada ho, toh uske *pehla* agla prime hone ki probability kam ho jati hai (kyunki beech mein kisi chhote survivor ke prime hone ka chance zyada hota hai).
-- **`-0.400915 * log_prime` (Negative weight):** Bade numbers par har single candidate ke prime hone ki base probability thodi kam hoti jaati hai.
+**What the main weights mean in plain English:**
+- **`-2.180692 * survivor_rank` (Negative):** Higher ranks (`2, 3, 4...`) drop rapidly in probability — the earliest surviving candidates are much more likely to be the next prime.
+- **`-3.687346 * k_over_log_prime` (Negative):** When $k$ is large compared to $\ln(X)$, it is less likely to be the *first* prime after $X$ (because an earlier survivor usually becomes prime first).
+- **`-0.400915 * log_prime` (Negative):** As numbers grow larger, any individual candidate has a slightly lower baseline chance of being prime.
 
 ### C. Main Model (`HistGradientBoosting`) Permutation Importance
-Test set par features ki asli importance:
-1. **`survivor_rank`** (`+0.093327`) — Sabse strong signal!
-2. **`k_over_log_prime`** (`+0.003593`)
-3. **`k`** (`+0.000687`)
-4. **`total_survivors_120`** (`+0.000013`)
+Measured importance on unseen test candidates:
+1. **`survivor_rank`**: `+0.093327` (strongest signal by far)
+2. **`k_over_log_prime`**: `+0.003593`
+3. **`k`**: `+0.000687`
+4. **`total_survivors_120`**: `+0.000013`
 
-### D. Depth-3 Decision Tree Rules (Model Kaise Sochta Hai)
+### D. Depth-3 Decision Tree Rules (Surrogate Approximation)
 ```text
-|--- survivor_rank <= 1.50        (Matlab 1st surviving candidate)
+|--- survivor_rank <= 1.50        (First surviving candidate)
 |   |--- log_prime <= 12.14 -> class: 1  (Likely Next Prime)
 |   |--- log_prime >  12.14 -> class: 1  (Likely Next Prime)
 |--- survivor_rank >  1.50        (2nd, 3rd... candidates)
@@ -161,32 +161,32 @@ Test set par features ki asli importance:
 
 ---
 
-## 6. Hybrid Kya Hai Aur Step-by-Step Kaise Work Karta Hai?
+## 6. What Is Hybrid & How Does It Work Step-by-Step?
 
-**Hybrid = Machine Learning (Smart Guess / Ranking) + Math (100% Exact Verification)**
+**Hybrid = Machine Learning (Smart Candidate Ranking) + Math (100% Exact Verification)**
 
 ### Why Hybrid?
-Prime numbers ka local behavior pseudo-random hota hai. Koi bhi ML model sirf `X` dekh kar yeh confirm nahi kar sakti ki `1020463` kisi bade prime (jaise `211` ya `503`) se divide hota hai ya nahi. Isliye Pure ML 100% exact nahi ho sakti — aur Hybrid is problem ko solve karta hai.
+Locally, prime gaps behave pseudo-randomly. No ML model can look only at $X$ and deduce whether `1020463` is divisible by an unseen larger prime like `211` or `503`. Pure ML therefore cannot reach 100% accuracy on its own — Hybrid combines ML's ranking power with deterministic verification.
 
-### Step-by-Step Flow (`predict_single` & `find_next_prime_hybrid`):
+### Step-by-Step Execution (`predict_single` & `find_next_prime_hybrid`):
 1. **Input Normalization:**
-   - Agar `X < 2` -> seedhe `Next Prime = 2`.
-   - Agar `X == 2` -> seedhe `Next Prime = 3`.
-   - Agar `X > 2` aur even hai (jaise `32`), toh `base_odd = X - 1` (`31`) lekar odd candidates (`33, 35, 37...`) check karta hai.
-2. **Sieve + Feature Building (`build_candidate_dataset`):**
-   - `base_odd + 2` se `base_odd + 120` tak ke candidates mein se `SIEVE_PRIMES` (`3..199`) se katne wale numbers hata diye jate hain aur har survivor ke features bante hain.
+   - If `X < 2`, immediately return `Next Prime = 2`.
+   - If `X == 2`, immediately return `Next Prime = 3`.
+   - If `X > 2` and even (e.g., `32`), normalize to `base_odd = X - 1` (`31`) so odd candidates `>= X + 1` are scored cleanly.
+2. **Sieve & Feature Generation (`build_candidate_dataset`):**
+   - Evaluates `base_odd + 2` through `base_odd + 120`, removes multiples of `SIEVE_PRIMES` (`3..199`), and computes features for each survivor.
 3. **ML Ranking:**
-   - Saved `HistGradientBoostingClassifier` har surviving candidate ko probability score deta hai aur unhe high-to-low rank karta hai (`ML Top-1` sabse upar).
+   - The saved `HistGradientBoostingClassifier` assigns probabilities to every surviving candidate and ranks them from highest to lowest (`ML Top-1` first).
 4. **Miller-Rabin Verification (`find_next_prime_hybrid`):**
-   - **Step 4a:** ML ke Top-5 ranked gaps par `is_prime(base_odd + gap)` check hota hai. Jo pehla prime mil jaye, wo `best_found_gap` (upper bound) banta hai.
-   - **Step 4b (Important Guarantee):** Code `sorted(ranked_offsets)` mein check karta hai ki kya `best_found_gap` se **chhota** koi survivor bhi prime hai (`gap < best_found_gap`). Agar haan, toh wahi chhota prime return hota hai — taaki **kabhi bhi pehla next prime skip na ho!**
-   - **Step 4c (Fallback):** Agar `<= 120` tak koi prime nahi mila, toh `while True` loop `122, 124, ...` aage check karke exact next prime dhoondh leta hai.
+   - **Step 4a:** Tests `is_prime(base_odd + gap)` on ML's top-5 ranked candidates. As soon as a prime is found, it sets `best_found_gap` as an upper bound.
+   - **Step 4b (Smallest-Prime Guarantee):** Checks any remaining surviving candidates **strictly smaller than `best_found_gap`** in ascending order. If a smaller prime exists, it returns that smaller prime so no earlier prime is ever skipped.
+   - **Step 4c (Fallback):** If all gaps `<= 120` are composite, a `while True` loop checks `122, 124, ...` until the exact next prime is found.
 
-### Real Examples (Verified Output):
-- `X = 31` -> `ML Top-1 = 6` -> `is_prime(37) = True` -> **`Next Prime = 37`**
+### Verified Examples:
+- `X = 31` -> `ML Top-1 = 6` -> `Hybrid Verified = 6` -> **`Next Prime = 37`**
 - `X = 32` (not prime) -> `ML Top-1 = 5` -> `Hybrid Verified = 5` -> **`Next Prime = 37`**
 - `X = 1020389` -> `ML Top-1 = 12` -> `Hybrid Verified = 12` -> **`Next Prime = 1020401`**
-- `X = 1020431` -> `ML Top-1 = 12` (`1020443` prime nahi tha) -> `Hybrid Verified = 20` -> **`Next Prime = 1020451`**
+- `X = 1020431` -> `ML Top-1 = 12` (`1020443 = 41 × 24889` is composite) -> `Hybrid Verified = 20` -> **`Next Prime = 1020451`**
 - `X = 1299709` -> `ML Top-1 = 4` -> `Hybrid Verified = 12` -> **`Next Prime = 1299721`**
 - `X = 9999991` (unseen `10M` scale) -> `ML Top-1 = 16` -> `Hybrid Verified = 28` -> **`Next Prime = 10000019`**
 
@@ -194,64 +194,63 @@ Prime numbers ka local behavior pseudo-random hota hai. Koi bhi ML model sirf `X
 
 ## 7. Accuracy Comparison & Evaluation Metrics
 
-### Metrics Ka Matlab (Simple Words Mein):
-- **MAE (Mean Absolute Error):** Predicted gap aur actual gap ke beech average kitne numbers ka farq hai (jitna kam, utna achha; `0` = perfect).
-- **RMSE (Root Mean Squared Error):** Badi galtiyon ko zyada penalty dene wala average error (`0` = perfect).
-- **R2 Score:** Model ne data ka kitna pattern samjha (`0` = useless / constant guess, `1` = perfect).
-- **Exact Match %:** Kitne `%` cases mein pehle hi guess mein exact agla prime mila.
-- **Top-3 / Top-5 Hit %:** Kitne `%` cases mein sahi gap ML ke top-3 ya top-5 guesses ke andar maujood tha.
+### Metrics Explained Simply:
+- **MAE (Mean Absolute Error):** Average absolute difference between predicted gap and actual gap (lower is better; `0` = perfect).
+- **RMSE (Root Mean Squared Error):** Like MAE, but penalizes large errors more heavily (`0` = perfect).
+- **R2 Score:** How much variance the model explains (`0` = no better than guessing the mean, `1` = perfect).
+- **Exact Match %:** Percentage of test primes where the very first guess equals the exact next prime.
+- **Top-3 / Top-5 Hit %:** Percentage of test primes where the true gap appears inside ML's top-3 or top-5 ranked candidates.
 
-### Full Evolution Benchmark (20,000 Unseen Test Primes):
+### Benchmark Across All Stages (20,000 Unseen Test Primes):
 
 | Version / Pipeline | MAE | RMSE | R2 Score | Exact Match % | Top-3 Hit % | Top-5 Hit % |
 |---|---:|---:|---:|---:|---:|---:|
-| 1. Baseline Random Forest (`X = Prime Number`) | `8.67` | `11.59` | `-0.00003` | — (stuck at `14.03`) | — | — |
+| 1. Baseline Random Forest (`X = Prime Number`) | `8.67` | `11.59` | `-0.00003` | — (constant `14.03`) | — | — |
 | 2. Upgraded Regression (`HistGradientBoostingRegressor`) | `7.06` | `10.04` | `0.249` | `6.99%` | — | — |
 | 3. **Pure ML Candidate Scorer `(p, k)`** | `4.46` | `10.33` | — | **`68.58%`** | **`96.89%`** | **`99.66%`** |
 | 4. **Hybrid (ML Ranked + Miller-Rabin)** | **`0.00`** | **`0.00`** | — | **`100.00%`** | — | — |
 
 ---
 
-## 8. Model Kahaan Fail Hoga? (Exact Limits)
+## 8. Where Can the Model Fail? (Known Limitations)
 
-### Pure ML (`ML Top-1 y_hat`) Kahaan Fail Hota Hai (~`31.42%` cases):
-1. **Large prime factors (`> 199`):** Agar `X + k` kisi bade prime (`211`, `503`, `997`, ...) se divide hota hai, toh sieve use filter nahi kar pata aur Pure ML use rank-1 de sakti hai.
-2. **Training range se bahut bade numbers (`X >> 1.3M`):** `log_prime` `~14.08` tak hi train hua hai. `10^9+` par gaps bade honge aur Pure ML Top-1 accuracy giregi (jaise `9999991` par `ML Top-1 = 16` galat tha, par Hybrid ne `28` sahi nikala).
-3. **Gaps `> 120`:** `MAX_CANDIDATE_OFFSET = 120` hone ki wajah se Pure ML `120` se bade gaps ko Top-1 mein score nahi karta.
+### Where Pure ML (`ML Top-1 y_hat`) Fails (~`31.42%` of cases):
+1. **Large prime factors (`> 199`):** If `X + k` is divisible by a prime larger than `199` (e.g., `211`, `503`, `997`), the small-prime sieve cannot filter it out, so Pure ML may rank it #1.
+2. **Inputs much larger than training scale (`X >> 1.3M`):** The model trained on primes up to `1.3M` (`log_prime ≈ 14.08`). At scales like `10^9+`, average gaps are wider and Pure ML Top-1 accuracy drops (for instance, on `9999991`, `ML Top-1` guessed `16` while Hybrid verified `28`).
+3. **Gaps `> 120`:** Because `MAX_CANDIDATE_OFFSET = 120`, Pure ML never ranks gaps larger than `120` in Top-1 (Hybrid's fallback loop still handles them accurately).
 
-### Hybrid (`Hybrid Verified y_hat`) Kahaan Fail / Limit Par Aayega:
-- **`1` se `9.22 × 10^18` (`int64` limit) tak:** Hybrid **galat answer nahi dega (`100%` exact)**.
-- **64-bit limit ke bahar (`X > 9.22 × 10^18`):** `build_candidate_dataset` mein `np.int64` use hota hai — isse bade numbers par **`OverflowError`** aayega. (Aur $3.317 \times 10^{24}$ ke upar 12-base Miller-Rabin strictly deterministic nahi rehta.)
+### Where Hybrid (`Hybrid Verified y_hat`) Has Technical Limits:
+- **Between `1` and `9.22 × 10^18` (`int64` max):** Hybrid will **not** return a wrong prime (`100%` exact).
+- **Above `int64` limit (`X > 9.22 × 10^18`):** `build_candidate_dataset` casts inputs to `np.int64`, so numbers larger than $2^{63} - 1$ will raise an **`OverflowError`**. (Additionally, above $3.317 \times 10^{24}$, the 12-base Miller-Rabin check is no longer strictly deterministic.)
 
 ---
 
-## 9. Project Files & Commands
+## 9. Project Structure
 
-### Files:
-- `main.py` — Complete training, evaluation, Miller-Rabin verifier, equation viewer, aur CLI logic.
+- `main.py` — Complete training, evaluation, deterministic Miller-Rabin verifier, equation viewer, and CLI logic.
 - `first_100000_prime_numbers_and_differences.xlsx` — Training/testing dataset (`100,000` primes).
 - `pyproject.toml` & `uv.lock` — Dependencies (`numpy`, `pandas`, `openpyxl`, `scikit-learn`, Python `>=3.11`).
-- `.gitignore` — Excludes `.venv/`, `model.joblib`, aur local unused files from Git.
-- `model.joblib` *(auto-generated)* — Train chalane par apne aap save hota hai.
+- `.gitignore` — Excludes `.venv/`, `model.joblib`, and unused local files from Git.
+- `model.joblib` *(auto-generated)* — Saved model bundle created automatically when training runs.
 
 ---
 
-## 10. Installation & Project Run Karne Ki Saari Commands
+## 10. Installation & Run Commands
 
 ### Prerequisites
 - **Python `3.11+`**
-- **`uv`** (recommended package manager — ya standard `pip` bhi use kar sakte ho)
+- **`uv`** (recommended package manager — or standard `pip`)
 
-### Step 1: Repository Clone & Setup
+### Step 1: Clone & Install Dependencies
 
-#### Option A: `uv` ke saath (Recommended)
+#### Option A: Using `uv` (Recommended)
 ```bash
 git clone <your-repo-url>
 cd prime_problem
 uv sync
 ```
 
-#### Option B: Standard `venv` + `pip` ke saath
+#### Option B: Using standard `venv` + `pip`
 ```bash
 git clone <your-repo-url>
 cd prime_problem
@@ -265,31 +264,31 @@ python -m venv .venv
 pip install numpy pandas openpyxl scikit-learn
 ```
 
-### Step 2: Project Run Karne Ki Saari Commands
+### Step 2: Run Commands
 
-*(Agar aap `venv + pip` use kar rahe hain, toh `uv run main.py` ki jagah `python main.py` chalayein.)*
+*(If you are using `venv + pip`, replace `uv run main.py` with `python main.py`.)*
 
 ```powershell
-# 1. Default run (model train + test evaluation + model.joblib save + examples):
+# 1. Default run (trains model, prints evaluation benchmarks, saves model.joblib, runs examples):
 uv run main.py
 
-# 2. Explicitly model train & evaluate karne ke liye:
+# 2. Explicitly train & evaluate the model:
 uv run main.py train
 
-# 3. Kisi bhi integer X ka Next Prime predict karne ke liye (prime ya non-prime dono):
+# 3. Predict the next prime for any integer X (prime or composite):
 uv run main.py predict 31
 uv run main.py predict 32
 uv run main.py predict 1020389
 uv run main.py predict 9999991
 
-# 4. Trained model ki equation, feature weights, importance aur tree rules dekhne ke liye:
+# 4. Inspect the model equation, surrogate weights, feature importances, and tree rules:
 uv run main.py equation
 
-# 5. Interactive mode (terminal mein baar-baar alag X enter karke test karne ke liye, 'q' se exit):
+# 5. Start interactive mode (enter integers repeatedly; type 'q' to quit):
 uv run main.py interactive
 
-# 6. Saare CLI options / help dekhne ke liye:
+# 6. View all CLI options:
 uv run main.py --help
 ```
 
-> **Note:** Pehli baar `predict`, `equation`, ya `interactive` chalane par agar `model.joblib` maujood nahi hogi, toh script automatically model train karke `model.joblib` save kar legi. Uske baad har prediction turant chalegi.
+> **Note:** On your first `predict`, `equation`, or `interactive` run, if `model.joblib` does not exist yet, the script will automatically train once and save `model.joblib`. Subsequent predictions run in milliseconds.
