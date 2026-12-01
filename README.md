@@ -1,8 +1,8 @@
-# Next Prime Predictor (Hybrid ML + Math) — Complete Mathematical Documentation
+# Next Prime Predictor (Hybrid ML + Math) — Mathematical Documentation
 
-Yeh project ek **Supervised Machine Learning + Deterministic Mathematical Verification (Hybrid)** system hai jo kisi bhi integer $X$ ko input lekar uske turant baad aane wala **Next Prime Number** predict, rank aur mathematically verify karta hai.
+This project is a **Supervised Machine Learning + Deterministic Mathematical Verification (Hybrid)** system ([main.py](main.py)) trained on `first_100000_prime_numbers_and_differences.xlsx` (`100,000` primes from `2` to `1,299,709`). Given any integer $X$, it predicts and ranks the most likely gap $\hat{y}$ and mathematically verifies the exact **Next Prime Number**.
 
-Is `README.md` ka goal hai ki **bina kisi strong math background ke bhi** koi reader basic arithmetic se lekar Sieve Filtering, Feature Engineering, Gradient Boosted Trees, Sigmoid Probabilities, aur Miller-Rabin Primality Test tak har equation aur har calculation khud calculator par verify kar sake.
+This documentation is written in plain English for readers with **no advanced mathematics background** so every formula and number can be reproduced step by step with a basic calculator.
 
 ---
 
@@ -24,44 +24,38 @@ Is `README.md` ka goal hai ki **bina kisi strong math background ke bhi** koi re
 
 ## 1. Project Overview
 
-### Yeh Project Kya Hai?
-Yeh ek Python-based **Next Prime Prediction System** ([main.py](main.py)) hai jo `first_100000_prime_numbers_and_differences.xlsx` dataset (`100,000` prime numbers, `2` se `1,299,709` tak) par train hota hai aur kisi bhi integer $X$ ke baad turant aane wala agla prime number nikalta hai.
-
-### Yeh Kaunsi Problem Solve Karta Hai?
-Core mathematical relationship:
+### What Problem Does This Project Solve?
+For any input integer $X$, the system finds the smallest prime number strictly greater than $X$:
 
 $$\text{Next Prime} = X + \hat{y}$$
 
-- **$X$ (Input):** Koi bhi integer (jaise `31`, `32`, `1020457`).
-- **$\hat{y}$ (Predicted / Verified Gap):** $X$ aur agle prime ke beech ki doori (distance).
-- **Final Output:** $X + \hat{y}$.
+- **$X$ (Input):** Any integer (prime or composite, even or odd).
+- **$\hat{y}$ (Gap / Difference):** The integer distance from $X$ to the next prime.
+- **Example:** For $X = 31$ and $\hat{y} = 6$, $\text{Next Prime} = 31 + 6 = 37$.
 
-**Example:** Agar $X = 31$ ho aur gap $\hat{y} = 6$ ho, toh $\text{Next Prime} = 31 + 6 = 37$.
+### What Is Prime Prediction, and What Is ML's Role?
+**Prime prediction** estimates how many steps ahead ($k$) the next prime occurs after $X$. Because prime gaps behave locally pseudo-randomly and ML cannot factor large numbers, **ML acts as a smart candidate ranker** (`HistGradientBoostingClassifier`). After a small-prime sieve eliminates obvious composites, ML scores and sorts the remaining candidates so the most probable gaps are verified first.
 
-### Prime Prediction Kya Hai aur Isme ML Ka Role Kya Hai?
-- **Prime Prediction:** Diye gaye $X$ ke liye yeh andaza lagana ki agla prime kitne steps ($k$) aage milega.
-- **ML Ka Role (`HistGradientBoostingClassifier`):** Sirf ML directly exact factorization nahi kar sakti, isliye ML ka kaam **smart ranking** hai. Chhote primes se bachne wale candidate offsets $k$ ko ML model probability ke hisaab se sort karta hai — taaki sabse likely gaps sabse pehle test hon (`68.58%` baar Top-1 sahi hota hai aur `99.66%` baar Top-5 mein sahi gap mil jata hai).
-
-### Prediction vs Mathematical Verification Mein Farq
+### Prediction vs. Mathematical Verification
 
 | Aspect | Pure ML Prediction ($\hat{y}_{\text{ML}}$) | Mathematical Verification ($\hat{y}_{\text{verified}}$) |
 |---|---|---|
-| **Kaise kaam karta hai** | Past prime gaps ke patterns se probability score nikalta hai | Number theory (Miller-Rabin) se check karta hai ki number sach mein prime hai ya nahi |
-| **Galti ho sakti hai?** | Haan — kyunki bade factors (`> 199`) ko ML dekh nahi sakti (`68.58%` exact on unseen test primes) | Nahi (within `int64` limit) — deterministic mathematical proof deta hai (`100.00%` exact) |
-| **Project mein role** | Candidates ko probability order mein rank karna | Top candidates ko verify karke **exact smallest next prime** lock karna |
+| **Method** | Scores candidate features using learned prime-gap statistics | Tests primality deterministically via Miller-Rabin |
+| **Can it miss?** | Yes — cannot detect prime factors above `199` (`68.58%` exact on test primes) | No (within the supported `int64` domain) — `100.00%` exact |
+| **Role** | Ranks surviving gaps so likely primes are checked first | Confirms primality and guarantees the smallest prime $> X$ |
 
 ---
 
 ## 2. Complete Algorithm Workflow
 
-Jab tum `predict_single(bundle, input_x)` ([main.py](main.py#L171-L207)) call karte ho, toh data exact is pipeline se guzarta hai:
+Calling `predict_single(bundle, input_x)` ([main.py](main.py#L171-L207)) executes the pipeline below:
 
 ```mermaid
 flowchart TD
     A["Input Integer X"] --> B{"X < 2 or X == 2?"}
     B -- "X < 2" --> C["Return Next Prime = 2"]
     B -- "X == 2" --> D["Return Next Prime = 3"]
-    B -- "X > 2" --> E{"Is X even (X % 2 == 0)?"}
+    B -- "X > 2" --> E{"Is X even?"}
     E -- "Yes" --> F["base_odd = X - 1, shift = 1"]
     E -- "No" --> G["base_odd = X, shift = 0"]
     F --> H["Generate 60 Even Offsets k = 2, 4, ..., 120"]
@@ -88,137 +82,101 @@ flowchart TD
 
 ## 3. Mathematical Foundations
 
-Har formula padhne se pehle yeh `9` basic math concepts samajh lo. Project mein **factorial ($n!$)** kahin use nahi hota, isliye hum sirf wahi concepts cover kar rahe hain jo sach mein `main.py` mein use hue hain.
+Every mathematical idea used in [main.py](main.py) is introduced below before appearing in formulas. *(Factorials $n!$ are not used anywhere in this codebase.)*
 
-### 3.1 Odd aur Even Numbers
-1. **Simple Definition:** Jo whole number `2` se poora divide ho jaye wo **Even** (`..., -2, 0, 2, 4, 6, ...`), aur jisme `1` remainder bache wo **Odd** (`..., 1, 3, 5, 7, 9, ...`).
-2. **Project Mein Zaroorat:** `2` ke baad har prime number odd hota hai. Do odd numbers ka difference hamesha **even** hota hai, isliye odd base se aage badhne ke liye sirf even offsets ($k = 2, 4, 6, \dots$) check karne hote hain.
-3. **Basic Example:** `31` odd hai, `37` odd hai.
-4. **Step-by-Step Calculation:** $37 - 31 = 6$, aur $6 \div 2 = 3$ (remainder `0` $\implies$ `6` even hai).
-5. **Code Application:** `base_odd = input_x - 1 if input_x % 2 == 0 else input_x` ([main.py](main.py#L192)) aur `CANDIDATE_OFFSETS = np.arange(2, 122, 2)` ([main.py](main.py#L18)).
+### 3.1 Odd and Even Numbers
+1. **Definition:** An **even** number is divisible by `2` with remainder `0` (`..., 0, 2, 4, 6`); an **odd** number leaves remainder `1` (`..., 1, 3, 5, 7`).
+2. **Why needed:** Every prime $> 2$ is odd, and subtracting two odd numbers always gives an **even** number. Starting from an odd base, we only test even offsets ($2, 4, 6, \dots$).
+3. **Example & Calculation:** $37 - 31 = 6$, and $6 \div 2 = 3$ (remainder `0`), so `6` is even.
+4. **Code:** `base_odd` normalization ([main.py](main.py#L192)) and `CANDIDATE_OFFSETS` ([main.py](main.py#L18)).
 
-### 3.2 Prime aur Composite Numbers
-1. **Simple Definition:**
-   - **Prime Number:** `1` se bada aisa whole number jo sirf `1` aur khud se poora divide ho (jaise `2, 3, 5, 7, 11, 37`).
-   - **Composite Number:** `1` se bada aisa number jiske `2` se zyada divisors hon (jaise `15 = 3 × 5`). Note: `0` aur `1` na prime hain na composite.
-2. **Project Mein Zaroorat:** Hamara poora project agla Prime dhoondhne aur Composite numbers ko reject karne par bana hai.
-3. **Basic Example:** `33` composite hai; `37` prime hai.
-4. **Step-by-Step Calculation:** $33 = 3 \times 11$ (do chhote factors mile $\implies$ composite). `37` ko `2, 3, 4, 5, 6` kisi se divide karo toh remainder `0` nahi aata ($\sqrt{37} \approx 6.08$ tak koi divisor nahi $\implies$ prime).
-5. **Code Application:** `_generate_small_primes(199)` ([main.py](main.py#L22-L29)) aur `is_prime(n)` ([main.py](main.py#L35-L67)).
+### 3.2 Prime and Composite Numbers
+1. **Definition:** A **prime** ($> 1$) has exactly two positive divisors: `1` and itself (e.g., `2, 3, 5, 7, 11, 37`). A **composite** ($> 1$) has additional divisors (e.g., `15 = 3 × 5`). (`0` and `1` are neither.)
+2. **Why needed:** Our goal is to reject composites and identify the next prime.
+3. **Example & Calculation:** `33 = 3 × 11` (composite). For `37`, dividing by `2, 3, 4, 5, 6` (up to $\sqrt{37} \approx 6.08$) never gives remainder `0`, so `37` is prime.
+4. **Code:** `_generate_small_primes(199)` ([main.py](main.py#L22-L29)) and `is_prime(n)` ([main.py](main.py#L35-L67)).
 
-### 3.3 Factors aur Multiples
-1. **Simple Definition:** Agar $A = B \times C$ (jahan $A, B, C$ integers hain), toh $B$ aur $C$ ko $A$ ke **factors** kehte hain, aur $A$ ko $B$ (aur $C$) ka **multiple** kehte hain.
-2. **Project Mein Zaroorat:** Agar koi candidate `X + k` kisi chhote prime `q` ka multiple hai (aur `X + k != q`), toh wo pakka composite hai aur reject ho jata hai.
-3. **Basic Example:** `35` ke factors `5` aur `7` hain; `35`, `5` ka multiple hai.
-4. **Step-by-Step Calculation:** $35 = 5 \times 7 \implies$ `5` factor hai, `35` multiple hai.
-5. **Code Application:** Sieve loop mein har small prime `q` ke multiples reject kiye jate hain ([main.py](main.py#L79-L80)).
+### 3.3 Factors and Multiples
+1. **Definition:** If $A = B \times C$ for integers $A, B, C$, then $B$ and $C$ are **factors** of $A$, and $A$ is a **multiple** of $B$ and $C$.
+2. **Why needed:** Any candidate that is a non-trivial multiple of a small prime `q` is composite and discarded before ML runs.
+3. **Example & Calculation:** $35 = 5 \times 7$, so `5` is a factor of `35` and `35` is a multiple of `5`.
+4. **Code:** Small-prime elimination in `build_candidate_dataset` ([main.py](main.py#L79-L80)).
 
-### 3.4 Divisibility
-1. **Simple Definition:** Agar $A$ ko $B$ se divide karne par bilkul poora bhaag jaye (remainder $= 0$), toh kehte hain "$A$, $B$ se divisible hai" ($B \mid A$).
-2. **Project Mein Zaroorat:** Divisibility check hi Sieve Filtering aur Miller-Rabin ke quick composite check ki base hai.
-3. **Basic Example:** Kya `1020459`, `3` se divisible hai?
-4. **Step-by-Step Calculation:** $1020459 \div 3 = 340153$ with remainder `0` (shortcut check: digits ka sum $1+0+2+0+4+5+9 = 21$, aur $21$ bhi `3` se divisible hai!).
-5. **Code Application:** `candidates % q != 0` ([main.py](main.py#L80)) aur `if n % p == 0: return False` ([main.py](main.py#L46-L47)).
+### 3.4 Divisibility, Division, and Remainder
+1. **Definition:** Dividing integer $A$ by $B > 0$ gives a quotient $Q$ and remainder $R$:
 
-### 3.5 Division aur Remainder
-1. **Simple Definition:** Jab kisi number $A$ ko $B$ ($B > 0$) se divide karte hain, toh quotient $Q$ aur remainder $R$ milte hain:
-   $$A = B \times Q + R, \qquad 0 \le R < B$$
-2. **Project Mein Zaroorat:** Remainder $R = 0$ hone par candidate reject hota hai; aur non-zero remainders ML ko batate hain ki candidate kis small-prime cycle par baitha hai.
-3. **Basic Example:** `31` ko `6` se divide karo.
-4. **Step-by-Step Calculation:** $31 = 6 \times 5 + 1 \implies Q = 5$, Remainder $R = 1$.
-5. **Code Application:** `primes % 6`, `primes % 30`, `primes % 210` ([main.py](main.py#L104-L108)).
+$$A = B \times Q + R, \qquad 0 \le R < B$$
 
-### 3.6 Modulo Arithmetic (`%`)
-1. **Simple Definition:** `A mod B` (Python mein `A % B`) ka seedha matlab hai **$A$ ko $B$ se divide karne par aane wala remainder $R$** (ghadi ke 12-hour clock ki tarah numbers cycle hote hain).
-   - Congruence notation: $A \equiv R \pmod B$ ka matlab hai $A \bmod B = R \bmod B$.
-2. **Project Mein Zaroorat:**
-   - Modulo `6` (`2 × 3`), `30` (`2 × 3 × 5`), aur `210` (`2 × 3 × 5 × 7`) ek hi saath bata dete hain ki number `2, 3, 5, 7` se bacha hai ya nahi.
-   - Miller-Rabin mein bhi saari calculations `mod n` mein hoti hain taaki numbers billions digits ke na ban jayein.
-3. **Basic Example:** $(31 + 6) \bmod 6 = 37 \bmod 6$.
-4. **Step-by-Step Calculation:**
-   - Pehle $31 \bmod 6 = 1$ aur $6 \bmod 6 = 0$.
-   - Dono ko jodo: $(1 + 0) \bmod 6 = 1$. Check: $37 = 6 \times 6 + 1 \implies 1$.
-5. **Code Application:** `p_mod_6`, `p_mod_30`, `p_mod_210`, `cand_mod_6`, `cand_mod_30` ([main.py](main.py#L104-L108)) aur `pow(a, d, n)` ([main.py](main.py#L58)).
+If $R = 0$, we say $A$ is **divisible** by $B$.
 
-### 3.7 Exponents aur Powers ($a^b$)
-1. **Simple Definition:** $a^b$ ka matlab hai base $a$ ko khud se $b$ baar multiply karna.
-   - $2^1 = 2$, $2^3 = 2 \times 2 \times 2 = 8$.
-2. **Project Mein Zaroorat:** Miller-Rabin test mein har number $n$ ke liye $n - 1 = d \times 2^s$ likha jata hai aur $a^d \bmod n$ compute hota hai.
-3. **Basic Example:** $2^5$ aur $24 = 3 \times 2^3$.
-4. **Step-by-Step Calculation:** $24 \div 2 = 12 \to 12 \div 2 = 6 \to 6 \div 2 = 3$ (odd mil gaya!). Teen baar `2` se divide hua, isliye $d = 3, s = 3$, aur $3 \times 2^3 = 3 \times 8 = 24$.
-5. **Code Application:** `while d % 2 == 0: d //= 2; s += 1` aur `pow(a, d, n)` ([main.py](main.py#L51-L58)).
+2. **Why needed:** $R = 0$ proves a candidate is composite; non-zero remainders encode cyclic prime patterns.
+3. **Example & Calculation:** $31 = 6 \times 5 + 1$, so $Q = 5$ and remainder $R = 1$.
+4. **Code:** `candidates % q != 0` ([main.py](main.py#L80)) and `if n % p == 0` ([main.py](main.py#L46)).
 
-### 3.8 Natural Logarithm ($\ln(x)$)
-1. **Simple Definition:** $\ln(x)$ (jise $\log_e(x)$ bhi kehte hain, jahan $e \approx 2.7182818$) puchhta hai: *"$e$ ko khud se kitni baar (power mein) multiply karein ki $x$ mile?"*
-   - Agar $e^y = x$, toh $\ln(x) = y$.
-2. **Project Mein Zaroorat:** **Prime Number Theorem** kehta hai ki kisi bade number $X$ ke aas-paas primes ka average gap lagbhag $\ln(X)$ hota hai. Jab $X$ `31` se `1,000,000` hota hai, toh average gap `3.43` se `13.82` badh jata hai — `ln(X)` model ko yeh scale batata hai.
-3. **Basic Example:** $\ln(31)$ vs $\ln(1000000)$.
-4. **Step-by-Step Calculation:**
-   - $e^{3.433987} \approx 31 \implies \ln(31) \approx 3.433987$.
-   - $e^{13.815511} \approx 1,000,000 \implies \ln(1000000) \approx 13.815511$.
-   - Notice: Number `32,258×` bada hua, par $\ln(X)$ sirf `4×` bada hua!
-5. **Code Application:** `log_p = np.log(kept_primes)` aur `kept_k / log_p` ([main.py](main.py#L93-L100)).
+### 3.5 Modulo Arithmetic ($\bmod$)
+1. **Definition:** $A \bmod B$ (written `` `A % B` `` in Python) returns the remainder $R$ after dividing $A$ by $B$. Congruence $A \equiv R \pmod B$ means $A$ and $R$ share the same remainder modulo $B$.
+2. **Why needed:**
+   - Modulo `6`, `30`, and `210` capture divisibility alignment with `2, 3, 5, 7`.
+   - Miller-Rabin reduces every intermediate product modulo $n$ so numbers stay small.
+3. **Example & Calculation:** $(31 + 6) \bmod 6$: since $31 \bmod 6 = 1$ and $6 \bmod 6 = 0$, $(1 + 0) \bmod 6 = 1$. Check: $37 = 6 \times 6 + 1$.
+4. **Code:** `p_mod_6`, `p_mod_30`, `p_mod_210`, `cand_mod_6`, `cand_mod_30` ([main.py](main.py#L104-L108)) and `pow(a, d, n)` ([main.py](main.py#L58)).
 
-### 3.9 Probability, Log-Odds (`logit`) aur Sigmoid ($\sigma$)
-1. **Simple Definition:**
-   - **Probability $P$:** `0` se `1` (`0%` se `100%`) ke beech likelihood.
-   - **Odds:** $\frac{P}{1 - P}$ (jeete ke chance divided by haarne ke chance).
-   - **Logit (Raw Score $F(x)$):** $\ln\left(\frac{P}{1 - P}\right)$ — yeh $-\infty$ se $+\infty$ tak kuch bhi ho sakta hai.
-   - **Sigmoid:** Logit ko wapas `0..1` probability mein badalne ki machine:
-     $$\sigma(z) = \frac{1}{1 + e^{-z}}$$
-2. **Project Mein Zaroorat:** `HistGradientBoostingClassifier` aur `LogisticRegression` trees/weights jodne ke liye raw score (`logit`) use karte hain, aur end mein `sigmoid` se `0..1` ranking score nikalte hain.
-3. **Basic Example:** Agar $z = 0$ ho, toh $\sigma(0)$ kya hoga?
-4. **Step-by-Step Calculation:** $\sigma(0) = \frac{1}{1 + e^0} = \frac{1}{1 + 1} = \frac{1}{2} = 0.50$ (`50%`).
-5. **Code Application:** `classifier.predict_proba(X_cand)[:, 1]` ([main.py](main.py#L196)) aur `extract_linear_equation` ([main.py](main.py#L210-L226)).
+### 3.6 Exponents and Powers ($a^b$)
+1. **Definition:** $a^b$ multiplies base $a$ by itself $b$ times (e.g., $2^3 = 2 \times 2 \times 2 = 8$).
+2. **Why needed:** Miller-Rabin decomposes $n - 1$ into $d \times 2^s$ and evaluates modular powers $a^d \bmod n$.
+3. **Example & Calculation:** Factor `24`: $24 \div 2 = 12 \to 12 \div 2 = 6 \to 6 \div 2 = 3$ (odd). Three divisions by `2` give $d = 3, s = 3$, and $3 \times 2^3 = 24$.
+4. **Code:** `while d % 2 == 0: d //= 2; s += 1` ([main.py](main.py#L51-L53)).
+
+### 3.7 Natural Logarithm ($\ln x$)
+1. **Definition:** $\ln(x)$ (log base $e$, where $e \approx 2.7182818$) answers: *"To what power must $e$ be raised to get $x$?"* If $e^y = x$, then $\ln(x) = y$.
+2. **Why needed:** By the **Prime Number Theorem**, the average gap between primes near $X$ grows roughly like $\ln(X)$. Passing $\ln(X)$ instead of raw $X$ gives tree models a scale-invariant signal.
+3. **Example & Calculation:** $e^{3.433987} \approx 31 \implies \ln(31) \approx 3.433987$, whereas $e^{13.815511} \approx 10^6 \implies \ln(10^6) \approx 13.815511$. While $X$ grew by `32,258×`, $\ln(X)$ grew by only ~`4×`.
+4. **Code:** `log_p = np.log(kept_primes)` ([main.py](main.py#L93)).
+
+### 3.8 Probability, Logit, and Sigmoid ($\sigma$)
+1. **Definition:**
+   - **Probability $P$:** Likelihood in $[0, 1]$ (`0%` to `100%`).
+   - **Logit ($z$):** Log-odds $\ln\big(P / (1 - P)\big) \in (-\infty, +\infty)$.
+   - **Sigmoid:** Maps any logit $z$ back into $(0, 1)$:
+
+$$\sigma(z) = \frac{1}{1 + e^{-z}}$$
+
+2. **Why needed:** Gradient boosted trees add corrections in logit space and apply sigmoid to produce ranking probabilities.
+3. **Example & Calculation:** For $z = 0$, $\sigma(0) = \frac{1}{1 + e^0} = \frac{1}{1 + 1} = 0.50$ (`50%`).
+4. **Code:** `classifier.predict_proba(X_cand)[:, 1]` ([main.py](main.py#L196)).
 
 ---
 
 ## 4. Sieve Filtering – Complete Mathematics
 
-### Starting Number $X$ aur Normalization
-Code har integer $X$ ko accept karta hai ([main.py](main.py#L171-L194)):
-- Agar $X < 2$: seedhe `Next Prime = 2` return hota hai.
-- Agar $X = 2$: seedhe `Next Prime = 3` return hota hai.
-- Agar $X > 2$ aur even hai ($X \% 2 == 0$, jaise `32`):
-  $$\text{base\_odd} = X - 1, \qquad \text{shift} = X - \text{base\_odd} = 1$$
-  Taaki `base_odd + 2, base_odd + 4, ...` hamesha odd numbers (`X + 1, X + 3, ...`) check karein.
-- Agar $X > 2$ aur odd hai (jaise `1020457`):
-  $$\text{base\_odd} = X, \qquad \text{shift} = 0$$
+### Input Normalization
+`predict_single` ([main.py](main.py#L171-L194)) handles every integer $X$:
+- If $X < 2$: returns `Next Prime = 2`.
+- If $X = 2$: returns `Next Prime = 3`.
+- If $X > 2$ and even (`` `X % 2 == 0` ``, e.g., `32`), it shifts back by `1` to an odd base $B = X - 1$ (`31`) with $\text{shift} = 1$, so adding even offsets $k = 2, 4, 6, \dots$ produces odd candidates `X + 1, X + 3, X + 5, ...`.
+- If $X > 2$ and odd (e.g., `1020457`), $B = X$ and $\text{shift} = 0$.
 
-### Why Even Offsets $k = 2, 4, 6, \dots, 120$?
-Kyunki `base_odd` hamesha **odd** hota hai:
-- $\text{Odd} + \text{Odd} = \text{Even}$ (`> 2` par koi even number prime nahi ho sakta).
-- $\text{Odd} + \text{Even} = \text{Odd}$ (sirf odd numbers hi prime ban sakte hain).
+### Candidate Generation ($k = 2, 4, 6, \dots, 120$)
+Because $B$ is always **odd**, adding an even offset $k$ guarantees an odd candidate $C = B + k$. `CANDIDATE_OFFSETS = np.arange(2, 122, 2)` ([main.py](main.py#L17-L18)) generates:
 
-Code `CANDIDATE_OFFSETS = np.arange(2, 122, 2)` ([main.py](main.py#L17-L18)) banata hai:
-$$\text{Total Offsets} = \frac{120 - 2}{2} + 1 = 60 \text{ offsets}$$
+$$\text{Total Offsets} = \frac{120 - 2}{2} + 1 = 60$$
 
-Har offset $k$ ke liye candidate banta hai:
-$$\text{Candidate} = \text{base\_odd} + k$$
+**Why `120`?** Across all `100,000` primes in `first_100000_prime_numbers_and_differences.xlsx`, the maximum prime gap is `114` (`114` in training, `106` in testing), so `120` covers `100%` of the dataset. *(Larger gaps $> 120$ on bigger inputs are handled by Phase 3 fallback.)*
 
-**`120` hi kyu?** `first_100000_prime_numbers_and_differences.xlsx` dataset mein maximum prime gap `114` hai (`train` max gap `114`, `test` max gap `106`), isliye `120` rakhne se dataset ke `100%` prime gaps cover ho jate hain.
-
-### Small Primes Sieve (`SIEVE_PRIMES`, `3..199`)
-`_generate_small_primes(199)` ([main.py](main.py#L22-L32)) `3` se `199` tak saare **`45` odd primes** banata hai:
+### Small-Prime Elimination (`SIEVE_PRIMES`, `3..199`)
+`_generate_small_primes(199)` ([main.py](main.py#L22-L32)) builds all **`45` odd primes** from `3` to `199`:
 `3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97, 101, 103, 107, 109, 113, 127, 131, 137, 139, 149, 151, 157, 163, 167, 173, 179, 181, 191, 193, 197, 199`.
 
-Har candidate `C = base_odd + k` par yeh condition check hoti hai ([main.py](main.py#L79-L80)):
-$$\text{alive}(C) = \bigwedge_{q \in \text{SIEVE\_PRIMES}} \big((C == q) \lor (C \bmod q \neq 0)\big)$$
+For each candidate $C = B + k$ and every prime $q$ in `SIEVE_PRIMES` ([main.py](main.py#L79-L80)):
 
-- Agar $C \neq q$ aur $C \bmod q == 0$: matlab $C$, prime $q$ ka multiple hai $\implies$ **Rejected (Composite)**.
-- Agar $C == q$: matlab candidate khud chhota prime $q$ hai (jaise `3 + 2 = 5`), toh reject nahi hoga.
-- Jo sab `45` checks pass kar jaye, wo **Survivor** hai.
+$$\text{alive}(C) = \bigwedge_{q \in Q} \big((C = q) \lor (C \bmod q \neq 0)\big)$$
 
-### Quick Warm-Up Example (`X = 31`, first 6 offsets `k = 2..12`)
-- `k = 2` $\to 33 = 3 \times 11$ (**Rejected by 3**)
-- `k = 4` $\to 35 = 5 \times 7$ (**Rejected by 5**)
-- `k = 6` $\to 37$ (kisi `3..199` se nahi kata $\implies$ **Survived**)
-- `k = 8` $\to 39 = 3 \times 13$ (**Rejected by 3**)
-- `k = 10` $\to 41$ (**Survived**)
-- `k = 12` $\to 43$ (**Survived**)
+- If $C \neq q$ and $C \bmod q = 0$, then $C$ is a composite multiple of $q$ and is **rejected**.
+- If $C = q$ (e.g., `3 + 2 = 5`), it is kept alive so small primes are never wrongly rejected.
+- Candidates passing all `45` checks are **survivors**.
 
 ### Complete 60-Candidate Sieve Table (`X = 1020457`)
-`60` mein se **`48` candidates reject** hote hain aur exactly **`12` survivors** bachte hain: **`6, 16, 34, 42, 60, 64, 72, 84, 96, 100, 102, 120`**.
+Out of `60` candidates after `1020457`, **`48` are rejected** and **`12` survive**: **`6, 16, 34, 42, 60, 64, 72, 84, 96, 100, 102, 120`**.
 
 <details>
 <summary><strong>Click to expand: Complete 60-row Sieve Table for X = 1020457 (all k = 2 to 120 verified)</strong></summary>
@@ -289,100 +247,78 @@ $$\text{alive}(C) = \bigwedge_{q \in \text{SIEVE\_PRIMES}} \big((C == q) \lor (C
 </details>
 
 > [!IMPORTANT]
-> **Sieve Survive Karna = Prime Hona Nahi Hota!**
-> Kisi number $N$ ke prime hone ke liye zaroori hai ki $\sqrt{N}$ tak **koi bhi** prime use divide na kare. For `1020463`, $\sqrt{1020463} \approx 1010.18$. Hamara sieve sirf `199` tak check karta hai — isliye `1020463 = 769 × 1327` aur `1020473 = 331 × 3083` dono sieve pass kar gaye, par baad mein Miller-Rabin ne inhe composite prove kiya.
+> **Why Surviving the Sieve Does NOT Guarantee Primality:**
+> A number $N$ can have prime factors between `200` and $\sqrt{N}$. For `1020463`, $\sqrt{1020463} \approx 1010.18$. Since our sieve stops at `199`, `1020463 = 769 × 1327` and `1020473 = 331 × 3083` both survive the sieve even though both are composite.
 
 ---
 
 ## 5. Complete Feature Engineering Mathematics
 
-`build_candidate_dataset` ([main.py](main.py#L70-L116)) har surviving `(p, k)` pair ke liye **exact `11` numerical features** banata hai (koi extra ya imaginary feature nahi hai). Neeche har feature ka 7-step breakdown `X = 1020457` (aur Survivor #1 `k = 6`, #2 `k = 16`, #3 `k = 34`) par diya hai.
+`build_candidate_dataset` ([main.py](main.py#L70-L116)) constructs **exactly `11` features** per surviving `(p, k)` pair (no unused or imaginary features). Each feature is broken down below using `p = 1020457` (and survivors `k = 6, 16, 34`).
 
-### Feature 1: `k` (Candidate Offset)
-1. **What is it?** Base odd number `p` aur candidate `p + k` ke beech ki exact doori.
-2. **Why needed?** Chhote `k` aksar jaldi prime ban jate hain aur ML ko exact gap value chahiye hoti hai.
-3. **Symbols:** $k \in \{2, 4, \dots, 120\}$ jo sieve se bacha ho.
-4. **Substitute:** Survivor #1 ke liye $k = 6$.
-5. **Solve:** Direct integer value cast to `float64`: `6.0`.
-6. **Result:** `6.0` batata hai candidate `p` se `6` steps aage hai.
-7. **Code:** `"k": kept_k.astype(np.float64)` ([main.py](main.py#L98)).
+### 1. `k` ($f_1$)
+1. **What:** Candidate integer offset $k$ added to `base_odd` ($p$).
+2. **Why:** Smaller offsets hit primes more often.
+3. **Symbols:** $k \in \{2, 4, \dots, 120\}$ surviving the sieve.
+4. **Substitute & Solve:** Survivor #1 has $k = 6 \implies$ `6.0` (`float64`).
+5. **Meaning & Code:** Candidate sits `6` units above `p`; `"k": kept_k.astype(np.float64)` ([main.py](main.py#L98)).
 
-### Feature 2: `log_prime` ($\ln p$)
-1. **What is it?** Base number $p$ ka natural logarithm ($\log_e p$).
-2. **Why needed?** Prime Number Theorem ke hisaab se $p$ badhne par average gap $\ln p$ ke barabar badhta hai. Raw $p$ ki jagah $\ln p$ scale-safe feature hai.
-3. **Symbols:** $p =$ `kept_primes` (`1020457`), $e \approx 2.7182818$.
-4. **Substitute:** $\ln(1020457)$.
-5. **Solve:** $e^{13.835761} \approx 1020457 \implies \ln(1020457) = 13.835761$.
-6. **Result:** `13.835761` batata hai ki is number region mein expected average prime gap ~`13.84` hai.
-7. **Code:** `log_p = np.log(kept_primes)` ([main.py](main.py#L93)).
+### 2. `log_prime` ($f_2 = \ln p$)
+1. **What:** Natural logarithm of the base odd number $p$.
+2. **Why:** Encodes the Prime Number Theorem average-gap scale ($\approx \ln p$) without raw-number tree extrapolation bugs.
+3. **Symbols:** $p = 1020457$, $e \approx 2.7182818$.
+4. **Substitute & Solve:** $e^{13.835761} \approx 1020457 \implies \ln(1020457) = \mathbf{13.835761}$.
+5. **Meaning & Code:** Expected average prime gap near `1020457` is ~`13.84`; `log_p = np.log(kept_primes)` ([main.py](main.py#L93)).
 
-### Feature 3: `k_over_log_prime` ($k / \ln p$)
-1. **What is it?** Candidate offset $k$ ko local average gap $\ln p$ se divide karne par aane wala normalized ratio.
-2. **Why needed?** `k = 12` chhote prime `31` ($\ln 31 \approx 3.43$, ratio `3.49`) par bahut bada gap hai, par `1020457` ($\ln \approx 13.84$, ratio `0.87`) par normal gap hai.
+### 3. `k_over_log_prime` ($f_3 = k / \ln p$)
+1. **What:** Candidate offset divided by local average gap scale $\ln p$.
+2. **Why:** Normalizes gaps across scales (`k = 12` is large near `31`, ordinary near `1020457`).
 3. **Symbols:** $k =$ offset, $\ln p =$ `log_prime`.
-4. **Substitute (`k = 6`, `16`, `34`):** $6 / 13.835761$, $16 / 13.835761$, $34 / 13.835761$.
-5. **Solve:**
-   - $k = 6: \frac{6}{13.835761} = 0.433659$
-   - $k = 16: \frac{16}{13.835761} = 1.156424$
-   - $k = 34: \frac{34}{13.835761} = 2.457400$
-6. **Result:** `0.43` matlab average gap se aadhe se bhi kam; `2.46` matlab average gap se ~`2.5×` bada.
-7. **Code:** `"k_over_log_prime": kept_k / log_p` ([main.py](main.py#L100)).
-
-### Feature 4: `survivor_rank`
-1. **What is it?** Sieve pass karne wale candidates ka order (`1` = pehla survivor, `2` = doosra survivor, ...).
-2. **Why needed?** Model ka sabse important feature! Jo survivor sabse pehle aata hai (`rank = 1`), uske agla prime hone ka chance sabse zyada hota hai (kyunki usse pehle koi valid odd candidate hi nahi hai).
-3. **Symbols:** $\text{alive}_{i, j} \in \{0, 1\}$, $\text{survivor\_rank} = \sum_{m=1}^{j} \text{alive}_{i, m}$.
-4. **Substitute:** Surviving positions for `1020457` are `k = 6, 16, 34, 42, ...`.
-5. **Solve:**
-   - `k = 6`: cumulative survivors = `1`
-   - `k = 16`: cumulative survivors = `2`
-   - `k = 34`: cumulative survivors = `3`
-6. **Result:** `1.0`, `2.0`, `3.0`... up to `12.0`.
-7. **Code:** `rank_grid = np.cumsum(alive, axis=1)` ([main.py](main.py#L82-L94)).
-
-### Feature 5: `gap_from_prev_survivor`
-1. **What is it?** Current surviving offset $k_r$ aur pichle surviving offset $k_{r-1}$ ke beech ki doori ($k_1 - 0$ for Rank 1).
-2. **Why needed?** Agar do survivors bahut door hain (jaise `16` se `34`, gap `18`), toh us beech saare numbers composite the aur agle survivor ka prime hone ka behavior alag ho sakta hai.
-3. **Symbols:** $k_r =$ current survivor offset, $k_{r-1} =$ previous survivor offset ($0$ if $r = 1$).
 4. **Substitute & Solve:**
-   - Rank 1 (`k = 6`): $6 - 0 = 6$
-   - Rank 2 (`k = 16`): $16 - 6 = 10$
-   - Rank 3 (`k = 34`): $34 - 16 = 18$
-5. **Result:** `6.0`, `10.0`, `18.0`.
-6. **Code:** `gap_from_prev = kept_k - prev_k` ([main.py](main.py#L89-L91)).
+   - $k = 6$: $6 / 13.835761 = \mathbf{0.433659}$
+   - $k = 16$: $16 / 13.835761 = \mathbf{1.156424}$
+   - $k = 34$: $34 / 13.835761 = \mathbf{2.457400}$
+5. **Meaning & Code:** Ratio `< 1` is shorter than average; `2.46` is ~`2.5×` longer; `kept_k / log_p` ([main.py](main.py#L100)).
 
-### Feature 6: `total_survivors_120`
-1. **What is it?** `p + 2` se `p + 120` window mein total kitne candidates sieve pass kar paye.
-2. **Why needed?** Yeh batata hai ki `p` ke aas-paas small primes ki divisibility kitni tight hai (dense region vs sparse region).
-3. **Symbols:** $\sum_{j=1}^{60} \text{alive}_{i, j}$.
-4. **Substitute & Solve:** `1020457` ke `60` offsets mein `12` alive rows count hui.
-5. **Result:** Har survivor row ke liye `12.0`.
-6. **Code:** `total_survivors = rank_grid[:, -1][row_idx]` ([main.py](main.py#L95)).
+### 4. `survivor_rank` ($f_4$)
+1. **What:** Ordinal position (`1, 2, 3, ...`) of this candidate among all survivors for $p$.
+2. **Why:** Strongest feature in the model — earlier survivors have far fewer competing candidates before them.
+3. **Symbols:** $\text{alive}_{i, j} \in \{0, 1\}$, $f_4 = \sum_{m=1}^{j} \text{alive}_{i, m}$.
+4. **Substitute & Solve:** Survivors begin at `k = 6, 16, 34`, giving ranks `1.0`, `2.0`, `3.0`.
+5. **Meaning & Code:** Rank `1` is the first valid odd candidate; `rank_grid = np.cumsum(alive, axis=1)` ([main.py](main.py#L82-L94)).
 
-### Features 7, 8, 9: `p_mod_6`, `p_mod_30`, `p_mod_210`
-1. **What is it?** Base number `p` ko `6`, `30`, aur `210` (primorials $2\cdot3$, $2\cdot3\cdot5$, $2\cdot3\cdot5\cdot7$) se divide karne par aane wale remainders.
-2. **Why needed?** `p mod 210` ek saath `2, 3, 5, 7` ki periodic spacing batata hai.
-3. **Symbols:** $p \bmod 6$, $p \bmod 30$, $p \bmod 210$.
-4. **Substitute (`p = 1020457`):**
-   - $1020457 = 6 \times 170076 + \mathbf{1} \implies$ `p_mod_6 = 1`
-   - $1020457 = 30 \times 34015 + \mathbf{7} \implies$ `p_mod_30 = 7`
-   - $1020457 = 210 \times 4859 + \mathbf{67} \implies$ `p_mod_210 = 67`
-5. **Solve check:** $210 \times 4859 = 1020390$, aur $1020390 + 67 = 1020457$.
-6. **Result:** `1.0`, `7.0`, `67.0`.
-7. **Code:** `(kept_primes % 6)`, `(kept_primes % 30)`, `(kept_primes % 210)` ([main.py](main.py#L104-L106)).
+### 5. `gap_from_prev_survivor` ($f_5$)
+1. **What:** Distance from the preceding surviving offset $k_{r-1}$ to $k_r$ ($k_0 = 0$ for Rank 1).
+2. **Why:** Measures local stretches of composite numbers immediately before $k_r$.
+3. **Symbols:** $f_5 = k_r - k_{r-1}$.
+4. **Substitute & Solve:** Rank 1 (`k = 6`): $6 - 0 = \mathbf{6}$; Rank 2 (`k = 16`): $16 - 6 = \mathbf{10}$; Rank 3 (`k = 34`): $34 - 16 = \mathbf{18}$.
+5. **Meaning & Code:** `6.0, 10.0, 18.0`; `gap_from_prev = kept_k - prev_k` ([main.py](main.py#L89-L91)).
 
-### Features 10, 11: `cand_mod_6`, `cand_mod_30`
-1. **What is it?** Candidate number $C = p + k$ ko `6` aur `30` se divide karne par aane wala remainder.
-2. **Why needed?** Candidate `p + k` kis coprime residue class (`1` or `5` mod `6`; `1, 7, 11, 13, 17, 19, 23, 29` mod `30`) mein baitha hai, yeh batata hai.
-3. **Symbols:** $(p + k) \bmod 6$, $(p + k) \bmod 30$.
-4. **Substitute & Solve (`p = 1020457`, `k = 6, 16, 34`):**
+### 6. `total_survivors_120` ($f_6$)
+1. **What:** Total surviving candidates in `[p + 2, p + 120]`: $f_6 = \sum_{j=1}^{60} \text{alive}_{i, j}$.
+2. **Why:** Captures local survivor density around $p$.
+3. **Substitute & Solve:** Out of `60` offsets after `1020457`, `12` survive $\implies$ `12.0` on every row.
+4. **Code:** `total_survivors = rank_grid[:, -1][row_idx]` ([main.py](main.py#L95)).
+
+### 7–9. `p_mod_6` ($f_7$), `p_mod_30` ($f_8$), `p_mod_210` ($f_9$)
+1. **What:** Remainders of $p$ modulo the primorials $6$, $30$, and $210$.
+2. **Why:** Encodes alignment with prime cycles `2, 3, 5, 7`.
+3. **Substitute & Solve (`p = 1020457`):**
+   - $1020457 = 6 \times 170076 + \mathbf{1} \implies f_7 = 1$
+   - $1020457 = 30 \times 34015 + \mathbf{7} \implies f_8 = 7$
+   - $1020457 = 210 \times 4859 + \mathbf{67} \implies f_9 = 67$
+4. **Code:** `(kept_primes % 6)`, `(kept_primes % 30)`, `(kept_primes % 210)` ([main.py](main.py#L104-L106)).
+
+### 10–11. `cand_mod_6` ($f_{10}$), `cand_mod_30` ($f_{11}$)
+1. **What:** Remainders of candidate $C = p + k$ modulo `6` and `30`.
+2. **Why:** Identifies which coprime residue class (`1` or `5` mod `6`; `1, 7, 11, 13, 17, 19, 23, 29` mod `30`) $C$ belongs to.
+3. **Substitute & Solve:**
    - `k = 6` (`1020463`): $(1 + 6) \bmod 6 = \mathbf{1}$; $(7 + 6) \bmod 30 = \mathbf{13}$.
-   - `k = 16` (`1020473`): $(1 + 16) \bmod 6 = 17 \bmod 6 = \mathbf{5}$; $(7 + 16) \bmod 30 = \mathbf{23}$.
-   - `k = 34` (`1020491`): $(1 + 34) \bmod 6 = 35 \bmod 6 = \mathbf{5}$; $(7 + 34) \bmod 30 = 41 \bmod 30 = \mathbf{11}$.
-5. **Result:** `cand_mod_6` hamesha `1` ya `5` aata hai (`> 3` primes ke liye).
-6. **Code:** `(kept_cands % 6)`, `(kept_cands % 30)` ([main.py](main.py#L107-L108)).
+   - `k = 16` (`1020473`): $(1 + 16) \bmod 6 = \mathbf{5}$; $(7 + 16) \bmod 30 = \mathbf{23}$.
+   - `k = 34` (`1020491`): $(1 + 34) \bmod 6 = \mathbf{5}$; $(7 + 34) \bmod 30 = \mathbf{11}$.
+4. **Code:** `(kept_cands % 6)`, `(kept_cands % 30)` ([main.py](main.py#L107-L108)).
 
-### Complete Feature Table for All 12 Survivors (`X = 1020457`)
+### Complete Numerical Feature Table (`X = 1020457`, All 12 Survivors)
 
 | Rank | $k$ | Candidate | `log_prime` | `k_over_log_prime` | `gap_from_prev_survivor` | `total_survivors_120` | `p_mod_6` | `p_mod_30` | `p_mod_210` | `cand_mod_6` | `cand_mod_30` |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -399,61 +335,46 @@ $$\text{alive}(C) = \bigwedge_{q \in \text{SIEVE\_PRIMES}} \big((C == q) \lor (C
 | 11 | 102 | 1020559 | 13.835761 | 7.372200 | 2 | 12 | 1 | 7 | 67 | 1 | 19 |
 | 12 | 120 | 1020577 | 13.835761 | 8.673177 | 18 | 12 | 1 | 7 | 67 | 1 | 7 |
 
-Yeh poori table `X_cand` DataFrame ke roop mein seedhe `classifier.predict_proba(X_cand)[:, 1]` ko pass hoti hai ([main.py](main.py#L195-L196)).
-
 ---
 
 ## 6. Machine Learning Mathematics
 
 ### Model Architecture (`HistGradientBoostingClassifier`)
-[main.py](main.py#L246-L253) mein main classifier configuration:
-- `loss = 'log_loss'` (binary classification: `1` = yeh candidate actual next prime hai, `0` = nahi)
-- `max_iter = 150` with `early_stopping = 'auto'` (internal `10%` validation split par early stopping lagne se trained model exactly **`n_iter_ = 107` trees** par ruka!)
-- `learning_rate = 0.08`, `max_depth = 6`, `max_leaf_nodes = 31`, `min_samples_leaf = 40`, `random_state = 42`
-- **Training Rows:** `79,999` primes se total **`972,557` `(p, k)` survivor rows** bani, jinme exactly `79,999` rows positive (`1`) hain (`base_rate = 79999 / 972557 = 0.082256`, yaani `8.23%`).
+- **Dataset split:** `99,999` primes (`> 2`) split sequentially `80:20` (`79,999` train primes `3..1,020,379` $\to$ `972,557` `(p, k)` candidate rows with `79,999` positives, `base_rate = 0.082256`; `20,000` test primes `1,020,389..1,299,709` $\to$ `246,834` candidate rows).
+- **Hyperparameters ([main.py](main.py#L246-L253)):** `loss='log_loss'`, `max_iter=150`, `early_stopping='auto'` (stopped at **`n_iter_ = 107` trees**), `learning_rate=0.08`, `max_depth=6`, `max_leaf_nodes=31`, `min_samples_leaf=40`, `random_state=42`.
 
-### Decision Tree, Decision Node aur Gradient Boosting Kya Hai?
-- **Decision Tree:** `if ... else ...` rules ka ek flowchart.
-- **Decision Node:** Har `if` condition (jaise `survivor_rank <= 1.50`) ek decision node hai; jahan branch khatam hoti hai use **leaf node** kehte hain, jo ek numerical correction value deta hai.
-- **Gradient Boosting:** Ek akela tree weak hota hai, isliye model pehle Tree 1 banata hai, uski bachi hui galtiyon (residuals) ko sudharne ke liye Tree 2 banata hai, phir Tree 3... aise **`107` trees** ek ke baad ek add hote hain (`learning_rate = 0.08` ke saath chhote-chhote steps mein).
+### How Gradient Boosted Decision Trees Work
+A **decision tree** is a sequence of `if ... else ...` splits (**decision nodes**) ending in **leaf nodes** that output numerical adjustments. Rather than trusting one tree, **gradient boosting** trains `107` trees sequentially — each new tree corrects the residual errors of the previous trees using small steps (`learning_rate = 0.08`).
 
 ### Formula 1: Raw Score $F(x)$ (`decision_function`)
+1. **What:** Sum of the initial log-odds baseline $F_0$ and all `107` tree outputs for feature vector $x$.
+2. **Why:** Adding adjustments in log-odds space lets many trees refine predictions smoothly.
+3. **Equation & Symbols:**
 
-1. **What is it?** Sabhi `107` boosted trees ke outputs aur starting bias $F_0$ ka sum (raw log-odds margin).
-2. **Why needed?** Har tree probability ke bajaye additive log-odds correction deta hai taaki multiple trees easily add ho sakein.
-3. **Symbols:**
-   - $F_0$: Initial log-odds baseline (bina kisi tree ke base prediction).
-   - $\text{tree}_m(x)$: $m$-th tree ke leaf node se milne wala score (learning rate already included).
-   - $M = 107$: Total fitted trees (`clf.n_iter_`).
-   $$F(x) = F_0 + \sum_{m=1}^{107} \text{tree}_m(x)$$
-4. **Substitute Actual Values (`X = 1020457`, Survivor #1 `k = 6`):**
-   - Training positive rate $= 0.0822563 \implies F_0 = \ln\left(\frac{0.0822563}{1 - 0.0822563}\right) = -2.412079$.
-   - First 5 trees on `k = 6`: `+0.642444`, `+0.353221`, `+0.247015`, `+0.201200`, `+0.167343` ... aur last 3 trees (#105–#107): `+0.000181`, `+0.000020`, `+0.000053`.
-5. **Solve Step-by-Step:**
-   $$F(x) = -2.412079 + (0.642444 + 0.353221 + 0.247015 + \dots + 0.000053) = +0.788000$$
-6. **Result:** Positive score (`+0.788000`) ka matlab hai base rate (`8.23%`) se probability kaafi upar (`> 50%`) ja chuki hai.
-7. **Code:** `classifier.predict_proba(X_cand)` internally `decision_function` compute karke sigmoid lagata hai ([main.py](main.py#L196)).
+$$F(x) = F_0 + \sum_{m=1}^{107} T_m(x)$$
+
+where $F_0$ is the baseline log-odds before any trees and $T_m(x)$ is the $m$-th tree's leaf output.
+
+4. **Substitute actual values (`X = 1020457`, `k = 6`):**
+   - Training positive rate $= 0.0822563 \implies F_0 = \ln(0.0822563 / 0.9177437) = -2.412079$.
+   - First 5 trees on `k = 6`: `+0.642444`, `+0.353221`, `+0.247015`, `+0.201200`, `+0.167343`, ..., final 3 trees (#105–#107): `+0.000181`, `+0.000020`, `+0.000053`.
+5. **Solve:** $F(x) = -2.412079 + (0.642444 + 0.353221 + \dots + 0.000053) = \mathbf{+0.788000}$.
+6. **Meaning & Code:** Positive $F(x)$ pushes the probability above `50%`; evaluated inside `classifier.predict_proba` ([main.py](main.py#L196)).
 
 ### Formula 2: Sigmoid Probability $P(k \mid X)$
+1. **What & Why:** Maps raw score $F(x)$ into a probability in $(0, 1)$ for ranking.
+2. **Equation:**
 
-1. **What is it?** Raw score $F(x) \in (-\infty, +\infty)$ ko `0` se `1` ke beech probability mein convert karne wala formula.
-2. **Why needed?** Candidates ko rank karne aur readable `%` scores dikhane ke liye.
-3. **Symbols:** $e \approx 2.7182818$, $F(x) =$ raw margin score.
-   $$P(k \mid X) = \frac{1}{1 + e^{-F(x)}}$$
-4. **Substitute Actual Values (`k = 6, 16, 34` for `X = 1020457`):**
-   - `k = 6`: $F(x) = +0.788000$
-   - `k = 16`: $F(x) = -1.293609$
-   - `k = 34`: $F(x) = -2.667319$
-5. **Solve Step-by-Step:**
-   - **For `k = 6`:** $e^{-0.788000} = 0.454753 \implies 1 + 0.454753 = 1.454753 \implies \frac{1}{1.454753} = \mathbf{0.687402}$ (`68.74%`).
-   - **For `k = 16`:** $e^{+1.293609} = 3.645921 \implies 1 + 3.645921 = 4.645921 \implies \frac{1}{4.645921} = \mathbf{0.215243}$ (`21.52%`).
-   - **For `k = 34`:** $e^{+2.667319} = 14.40130 \implies 1 + 14.40130 = 15.40130 \implies \frac{1}{15.40130} = \mathbf{0.064930}$ (`6.49%`).
-6. **Result:** Har survivor ko ek clear probability score mil gaya.
-7. **Code:** `probs = bundle["classifier"].predict_proba(X_cand)[:, 1]` ([main.py](main.py#L196)).
+$$P(k \mid X) = \frac{1}{1 + e^{-F(x)}}$$
 
-### Complete ML Score & Ranking Table (`X = 1020457`)
+3. **Substitute & Solve (`X = 1020457`):**
+   - `k = 6` ($F = +0.788000$): $e^{-0.788000} = 0.454753 \implies 1 / 1.454753 = \mathbf{0.687402}$ (`68.74%`).
+   - `k = 16` ($F = -1.293609$): $e^{+1.293609} = 3.645921 \implies 1 / 4.645921 = \mathbf{0.215243}$ (`21.52%`).
+   - `k = 34` ($F = -2.667319$): $e^{+2.667319} = 14.40130 \implies 1 / 15.40130 = \mathbf{0.064930}$ (`6.49%`).
 
-`rank_candidates_by_prime` ([main.py](main.py#L119-L138)) `np.lexsort((-scores, row_idx))` se saare 12 survivors ko descending probability mein sort karta hai:
+### Complete ML Ranking Table (`X = 1020457`)
+
+`rank_candidates_by_prime` ([main.py](main.py#L119-L138)) sorts candidates descending by probability via `np.lexsort((-scores, row_idx))`:
 
 | ML Rank | Offset $k$ | Candidate | Raw Score $F(x)$ | Probability $P(k \mid X)$ | Percentage |
 |---:|---:|---:|---:|---:|---:|
@@ -470,175 +391,123 @@ Yeh poori table `X_cand` DataFrame ke roop mein seedhe `classifier.predict_proba
 | 11 | 96 | 1020553 | `-10.930635` | `0.000018` | 0.00% |
 | 12 | 120 | 1020577 | `-10.930635` | `0.000018` | 0.00% |
 
-Final `ranked_offsets` list: **`[6, 16, 34, 60, 42, 64, 72, 84, 100, 102, 96, 120]`**.
-*(Note: `k = 60` ne `k = 42` ko cross kiya kyunki tree splits `cand_mod_30` aur `gap_from_prev_survivor` par non-linear interaction use karte hain.)*
+Ranked list: **`[6, 16, 34, 60, 42, 64, 72, 84, 100, 102, 96, 120]`**.
 
-### Interpretable Equation View (`uv run main.py equation`)
-Kyunki `HistGradientBoostingClassifier` ke `107` trees ka koi single linear formula nahi hota, [main.py](main.py#L256-L283) ek **Logistic Regression Surrogate**, ek **Depth-3 Tree Surrogate**, aur **Permutation Importances** bhi save karta hai:
+### Interpretable Surrogate Equation (`uv run main.py equation`)
+To display an explicit algebraic formula alongside the `107` trees, `train_and_save` ([main.py](main.py#L256-L283)) fits a `LogisticRegression` surrogate in raw feature units:
 
-$$\begin{aligned}
-\text{logit}(P_{\text{surrogate}}) &= +8.269304 + 0.287177 \cdot k - 0.400915 \cdot \text{log\_prime} - 3.687346 \cdot \text{k\_over\_log\_prime} \\
-&\quad - 2.180692 \cdot \text{survivor\_rank} + 0.003019 \cdot \text{gap\_from\_prev\_survivor} + 0.003591 \cdot \text{total\_survivors\_120} \\
-&\quad - 0.000396 \cdot \text{p\_mod\_6} - 0.000038 \cdot \text{p\_mod\_30} - 0.000013 \cdot \text{p\_mod\_210} \\
-&\quad + 0.002788 \cdot \text{cand\_mod\_6} - 0.000051 \cdot \text{cand\_mod\_30}
-\end{aligned}$$
+$$\text{logit}(P) = b + \sum_{i=1}^{11} w_i f_i$$
 
-**Exact Surrogate Substitution on `X = 1020457, k = 6`:**
-- $+8.269304 + (0.287177 \times 6) - (0.400915 \times 13.835761) - (3.687346 \times 0.433659) - (2.180692 \times 1) + (0.003019 \times 6) + (0.003591 \times 12) - (0.000396 \times 1) - (0.000038 \times 7) - (0.000013 \times 67) + (0.002788 \times 1) - (0.000051 \times 13)$
-- $= 8.269304 + 1.723065 - 5.546967 - 1.599050 - 2.180692 + 0.018116 + 0.043087 - 0.000396 - 0.000265 - 0.000884 + 0.002788 - 0.000669 = \mathbf{+0.727437}$
-- $\sigma(+0.727437) = \frac{1}{1 + e^{-0.727437}} = \mathbf{0.674243}$ (`67.42%`, jo main HGB model ke `68.74%` ke bahut paas hai!).
+| Term | Python Feature | Weight ($w_i$) | Value (`X=1020457, k=6`) | Contribution ($w_i f_i$) |
+|---|---|---:|---:|---:|
+| Intercept $b$ | — | `+8.269304` | `1` | `+8.269304` |
+| $f_1$ | `k` | `+0.287177` | `6.000000` | `+1.723065` |
+| $f_2$ | `log_prime` | `-0.400915` | `13.835761` | `-5.546967` |
+| $f_3$ | `k_over_log_prime` | `-3.687346` | `0.433659` | `-1.599050` |
+| $f_4$ | `survivor_rank` | `-2.180692` | `1.000000` | `-2.180692` |
+| $f_5$ | `gap_from_prev_survivor` | `+0.003019` | `6.000000` | `+0.018116` |
+| $f_6$ | `total_survivors_120` | `+0.003591` | `12.000000` | `+0.043087` |
+| $f_7$ | `p_mod_6` | `-0.000396` | `1.000000` | `-0.000396` |
+| $f_8$ | `p_mod_30` | `-0.000038` | `7.000000` | `-0.000265` |
+| $f_9$ | `p_mod_210` | `-0.000013` | `67.000000` | `-0.000884` |
+| $f_{10}$ | `cand_mod_6` | `+0.002788` | `1.000000` | `+0.002788` |
+| $f_{11}$ | `cand_mod_30` | `-0.000051` | `13.000000` | `-0.000669` |
+
+Sum $= \mathbf{+0.727437}$, giving $\sigma(+0.727437) = \mathbf{0.674243}$ (`67.42%`, closely tracking the HGB model's `68.74%`).
 
 **Main Model Permutation Importances:** `survivor_rank` (`+0.093327`), `k_over_log_prime` (`+0.003593`), `k` (`+0.000687`), `total_survivors_120` (`+0.000013`).
 
 > [!WARNING]
-> **ML Ranking Probability $\neq$ True Mathematical Probability of Primality!**
-> Mathematically, `1020463` ek fixed composite number ($769 \times 1327$) hai — iske prime hone ki asli probability `0%` hai, aur `1020491` ke prime hone ki asli probability `100%` hai. ML ka `68.74%` score sirf yeh batata hai ki training data mein aisi features wale `68.74%` candidates aage chalkar prime nikle the. Isliye ML ranking ke baad **Miller-Rabin verification** zaroori hai.
+> **ML Ranking Probability $\neq$ Mathematical Probability of Primality:**
+> Mathematically, `1020463` is deterministically composite (`0%` prime), and `1020491` is deterministically prime (`100%`). The ML score (`68.74%`) only reflects how often training candidates with similar features were the next prime. Verification is still mandatory.
 
 ---
 
 ## 7. Miller-Rabin Primality Test
 
-### Basic Concepts
-- **Primality Testing:** Yeh check karna ki diya gaya integer $n$ prime hai ya composite.
-- **Ordinary Division Kyu Expensive Hai?** Agar $n \approx 10^{18}$ ho, toh $\sqrt{n} = 10^9$ tak odd numbers check karne mein karodon divisions lagte hain. Miller-Rabin sirf kuch dozen modular multiplications mein result deta hai.
-- **Modular Exponentiation (`a^d mod n`):** Bina $a^d$ ka giant number banaye, har multiply step ke baad `% n` lete rehna (**Repeated Squaring**).
-- **Small Manual Example ($3^{13} \bmod 17$):**
-  - Exponent $13 = 8 + 4 + 1$.
-  - $3^1 \bmod 17 = 3$
-  - $3^2 \bmod 17 = 9$
-  - $3^4 \bmod 17 = 9^2 \bmod 17 = 81 \bmod 17 = 13$ &nbsp; *(kyunki $81 = 4 \times 17 + 13$)*
-  - $3^8 \bmod 17 = 13^2 \bmod 17 = 169 \bmod 17 = 16$ &nbsp; *(kyunki $169 = 9 \times 17 + 16$)*
-  - Ab powers jodo: $3^{13} \bmod 17 = (3^8 \times 3^4 \times 3^1) \bmod 17 = (16 \times 13 \times 3) \bmod 17 = (208 \times 3) \bmod 17 = (4 \times 3) \bmod 17 = \mathbf{12}$.
-- **Test Base ($a$), $n$, $d$, aur $s$:**
-  - $n$: Candidate number jise test kar rahe hain (`is_prime(n)`).
-  - $a$: Ek chhota prime base jisse Fermat/Miller-Rabin identity check hoti hai (`MR_BASES_64BIT = (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37)`).
-  - $d, s$: $n - 1$ ka odd part ($d$) aur `2` ki power ($s$).
+### Why Modular Exponentiation?
+Testing all divisors up to $\sqrt{n}$ for large numbers is too slow. Instead, Miller-Rabin computes modular powers ($a^d \bmod n$) by **Repeated Squaring**, reducing `% n` at every step so integers never blow up.
 
-### Formula: $n - 1 = d \times 2^s$ (7-Step Breakdown)
+**Manual Example ($3^{13} \bmod 17$):**
+- Write exponent $13 = 8 + 4 + 1$.
+- $3^1 \bmod 17 = 3$; &nbsp; $3^2 \bmod 17 = 9$; &nbsp; $3^4 \bmod 17 = 81 \bmod 17 = 13$ ($81 = 4 \times 17 + 13$); &nbsp; $3^8 \bmod 17 = 169 \bmod 17 = 16$ ($169 = 9 \times 17 + 16$).
+- Combine: $3^{13} \bmod 17 = (16 \times 13 \times 3) \bmod 17 = (208 \times 3) \bmod 17 = (4 \times 3) \bmod 17 = \mathbf{12}$.
 
-1. **What is it?** Odd number $n$ se `1` ghatakar ($n - 1$ even hota hai), usse saare `2` ke factors bahar nikalna.
-2. **Why needed?** Fermat's Little Theorem ($a^{n-1} \equiv 1 \pmod n$) ko square roots mein tod kar check karne ke liye.
-3. **Symbols:** $n =$ odd candidate, $d =$ odd integer, $s \ge 1 =$ `2` se kitni baar divide hua.
-4. **Substitute:** `n = 1020473` $\implies n - 1 = 1020472$.
-5. **Solve Step-by-Step:**
-   - $1020472 \div 2 = 510236$ ($s = 1$)
-   - $510236 \div 2 = 255118$ ($s = 2$)
-   - $255118 \div 2 = 127559$ ($s = 3$, odd!)
-   - Check: $127559 \times 2^3 = 127559 \times 8 = 1020472$.
-6. **Result:** $d = 127559, s = 3$.
-7. **Code:** `while d % 2 == 0: d //= 2; s += 1` ([main.py](main.py#L49-L53)).
+### Formula: $n - 1 = d \times 2^s$
+1. **What & Why:** Factor every power of `2` out of $n - 1$ until an odd integer $d$ remains, allowing Fermat's theorem ($a^{n-1} \equiv 1 \pmod n$) and the square-root check ($x^2 \equiv 1 \pmod n \implies x \in \{1, n - 1\}$) to be tested together.
+2. **Symbols:** $n =$ odd candidate, $d =$ odd quotient, $s \ge 1 =$ division count, $a \in (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37) =$ test base.
+3. **Example (`n = 1020473`):** $1020472 \div 2 = 510236 \to 255118 \to 127559$ (odd) $\implies d = 127559, s = 3$ ($127559 \times 2^3 = 1020472$).
+4. **Code:** `is_prime(n)` ([main.py](main.py#L49-L67)).
 
-### Squaring Rule & Composite Detection
-Har base $a$ (`a < n`) par:
-1. $x_0 = a^d \bmod n$ nikalo (`pow(a, d, n)`).
-2. **Pass Condition 1:** Agar $x_0 == 1$ ya $x_0 == n - 1$, toh yeh base **pass**!
-3. **Squaring Loop ($s - 1$ baar):** $x \leftarrow x^2 \bmod n$.
-   - Agar kisi bhi step par $x == n - 1$ aa jaye $\implies$ yeh base **pass**! (Kyunki agla square $1$ banega aur `n - 1` valid square root hai.)
-   - Agar loop khatam ho jaye aur kabhi `n - 1` na aaye $\implies$ **$n$ Pakka Composite hai (`return False`)**!
-4. Agar saare `12` bases pass ho jayein $\implies$ `return True`.
+### Decision Rule for Each Base $a$ (`a < n`)
+1. Compute $x_0 = a^d \bmod n$. If $x_0 = 1$ or $x_0 = n - 1$, base $a$ **passes**.
+2. Otherwise square $x \leftarrow x^2 \bmod n$ up to $s - 1$ times: if $x = n - 1$ appears, base $a$ **passes**.
+3. If the loop ends without hitting $n - 1$, $n$ is **definitely composite (`return False`)**.
+4. If all `12` bases pass, `is_prime(n)` returns `True`.
 
-### Exact Miller-Rabin Calculations for Every Candidate Tested on `X = 1020457`
+### Exact Traces for Candidates Tested on `X = 1020457`
 
-`find_next_prime_hybrid` ([main.py](main.py#L148-L152)) `ranked_offsets[:5]` (`[6, 16, 34, 60, 42]`) ko ek-ek karke test karta hai:
+`find_next_prime_hybrid` ([main.py](main.py#L148-L152)) tests `ranked_offsets[:5]` (`[6, 16, 34, 60, 42]`):
 
-#### Candidate 1: `k = 6` $\implies$ `n = 1020463`
-- $n - 1 = 1020462 = 510231 \times 2^1$ ($d = 510231, s = 1$)
-- **Base $a = 2$:** $2^{510231} \bmod 1020463 = 272133$
-- Na `1` hai na `1020462` ($n-1$), aur $s - 1 = 0$ squaring steps bache.
-- **Verdict:** **COMPOSITE (`False`)** — turant stop! *(Actual factors: $769 \times 1327$.)*
+1. **`k = 6` $\implies$ `n = 1020463`:**
+   - $n - 1 = 1020462 = 510231 \times 2^1$ ($d = 510231, s = 1$).
+   - Base $a = 2$: $x_0 = 2^{510231} \bmod 1020463 = 272133 \notin \{1, 1020462\}$; $s - 1 = 0$ squarings left.
+   - **Verdict:** **COMPOSITE (`False`)** ($1020463 = 769 \times 1327$).
 
-#### Candidate 2: `k = 16` $\implies$ `n = 1020473`
-- $n - 1 = 1020472 = 127559 \times 2^3$ ($d = 127559, s = 3$)
-- **Base $a = 2$:**
-  - $x_0 = 2^{127559} \bmod 1020473 = 703210$ (neither `1` nor `1020472`)
-  - Square 1 ($s - 1$ loop step 1): $703210^2 \bmod 1020473 = 436341 \neq 1020472$
-  - Square 2 ($s - 1$ loop step 2): $436341^2 \bmod 1020473 = 759252 \neq 1020472$
-- **Verdict:** **COMPOSITE (`False`)** — turant stop! *(Actual factors: $331 \times 3083$.)*
+2. **`k = 16` $\implies$ `n = 1020473`:**
+   - $n - 1 = 1020472 = 127559 \times 2^3$ ($d = 127559, s = 3$).
+   - Base $a = 2$: $x_0 = 703210 \to x_1 = 703210^2 \bmod 1020473 = 436341 \to x_2 = 436341^2 \bmod 1020473 = 759252$. Never hit `1020472`.
+   - **Verdict:** **COMPOSITE (`False`)** ($1020473 = 331 \times 3083$).
 
-#### Candidate 3: `k = 34` $\implies$ `n = 1020491`
-- $n - 1 = 1020490 = 510245 \times 2^1$ ($d = 510245, s = 1$)
-- Kyunki $s = 1$, har base par sirf $x_0 = a^{510245} \bmod 1020491$ check hota hai:
+3. **`k = 34` $\implies$ `n = 1020491`:**
+   - $n - 1 = 1020490 = 510245 \times 2^1$ ($d = 510245, s = 1$).
+   - Every base in `MR_BASES_64BIT` gives $x_0 = a^{510245} \bmod 1020491$:
 
-| Base $a$ | $x_0 = a^{510245} \bmod 1020491$ | Condition Check | Base Result |
-|---:|---:|---|---|
-| 2 | `1020490` | $x_0 == n - 1$ | PASS |
-| 3 | `1` | $x_0 == 1$ | PASS |
-| 5 | `1` | $x_0 == 1$ | PASS |
-| 7 | `1` | $x_0 == 1$ | PASS |
-| 11 | `1` | $x_0 == 1$ | PASS |
-| 13 | `1` | $x_0 == 1$ | PASS |
-| 17 | `1` | $x_0 == 1$ | PASS |
-| 19 | `1020490` | $x_0 == n - 1$ | PASS |
-| 23 | `1020490` | $x_0 == n - 1$ | PASS |
-| 29 | `1020490` | $x_0 == n - 1$ | PASS |
-| 31 | `1020490` | $x_0 == n - 1$ | PASS |
-| 37 | `1020490` | $x_0 == n - 1$ | PASS |
+| Base $a$ | $2$ | $3$ | $5$ | $7$ | $11$ | $13$ | $17$ | $19$ | $23$ | $29$ | $31$ | $37$ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **$x_0$** | `1020490` | `1` | `1` | `1` | `1` | `1` | `1` | `1020490` | `1020490` | `1020490` | `1020490` | `1020490` |
+| **Status** | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
 
-- **Verdict:** **CONFIRMED PRIME (`True`)**! Phase 1 yahin `break` hota hai with **`best_found_gap = 34`**.
+   - **Verdict:** **CONFIRMED PRIME (`True`)** $\implies$ `best_found_gap = 34`.
 
-### Deterministic Proof Check
-Sorenson & Webster (2015) ne mathematically prove kiya hai ki **`12` prime bases `(2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37)`** kisi bhi integer $n < 3,317,044,064,679,887,385,961,981$ ($\approx 3.317 \times 10^{24}$) par **zero pseudoprimes** dete hain — matlab **100% deterministic proof**. Kyunki Python/NumPy `np.int64` max $2^{63} - 1 \approx 9.22 \times 10^{18}$ hai, har supported input is deterministic range ke andar aata hai.
+### Deterministic Guarantee
+Sorenson & Webster (2015) proved that these **`12` prime bases (`2..37`)** have **zero pseudoprimes** for all $n < 3.317 \times 10^{24}$. Because `np.int64` max is $\approx 9.22 \times 10^{18}$, Miller-Rabin here is **100% deterministic** across the entire supported integer domain.
 
 ---
 
 ## 8. Smallest Prime Guarantee
 
-### ML Ranking Se Akela "Smallest Prime" Guarantee Kyu Nahi Mil Sakti?
-Socho agar kisi number ke liye ML ne `k = 20` ko `k = 12` se upar rank kar diya aur dono `X + 12` aur `X + 20` prime hon — toh ML ke top order mein pehla prime `X + 20` mil jayega, jabki asli **Next Prime** toh `X + 12` tha!
+### Why Ranking Alone Can Skip the Next Prime
+If ML ranks `k = 20` above `k = 12` and both `X + 12` and `X + 20` are prime, stopping at the first prime in ML order would return `X + 20` instead of the true next prime `X + 12`.
 
-### Mathematical Proof That No Smaller Prime Is Skipped
-`find_next_prime_hybrid` ([main.py](main.py#L141-L169)) ke paas **2 cases** hain:
+### Proof That No Smaller Candidate Is Skipped
+`find_next_prime_hybrid` ([main.py](main.py#L141-L169)) checks every integer in `(base_odd, base_odd + best_found_gap)`:
+1. **Even integers:** All even values $> 2$ are composite.
+2. **Sieve-rejected odd integers:** Every rejected value $C \neq q$ had an explicit divisor $q \in [3, 199]$ with $q < C$, so all are composite.
+3. **Surviving odd integers `< best_found_gap`:** Phase 2 iterates over `sorted(ranked_offsets)` in **strictly ascending order**:
+   - Already-tested offsets in `checked` (`6, 16`) were proven composite in Phase 1 and are skipped.
+   - Any untested survivor `< best_found_gap` is tested via `is_prime()`, returning the smallest prime if found.
+   - Once `gap >= best_found_gap`, the loop breaks.
+4. **Fallback (`gap > 120`):** If no survivor `<= 120` was prime, Phase 3 scans `122, 124, ...` in ascending order until `is_prime()` returns `True`.
 
-1. **Case A (`best_found_gap` mil gaya in `<= 120`, jaise `34`):**
-   - Interval $(\text{base\_odd},\ \text{base\_odd} + \text{best\_found\_gap})$ ko do disjoint sets mein baanto:
-     - **Even numbers:** $\text{base\_odd} + \text{odd}$ sab `> 2` even hain $\implies$ sab composite.
-     - **Odd numbers rejected by Sieve (`SIEVE_PRIMES` `3..199`):** Har rejected candidate $C \neq q$ ke liye ek divisor $q \in [3, 199]$ mila ($q \mid C$ aur $q < C$) $\implies$ sab composite.
-     - **Surviving odd numbers `< best_found_gap`:** Yeh sab `ranked_offsets` mein maujood hain. Phase 2 `for gap in sorted(ranked_offsets):` inhe strictly ascending order mein check karta hai:
-       - Jo `checked` set mein hain (`6, 16`), wo Phase 1 mein pehle hi `is_prime() == False` prove ho chuke hain, isliye dobara test nahi hote.
-       - Jo `checked` mein nahi hain aur `< best_found_gap` hain, un par `is_prime()` chalaya jata hai — agar koi smaller prime mila toh wahi return hota hai.
-       - Jaise hi `gap >= best_found_gap` aata hai (`34 >= 34`), loop `break` hota hai.
-   - **Conclusion:** Interval $(\text{base\_odd}, \text{base\_odd} + \text{best\_found\_gap})$ mein koi prime nahi hai $\implies$ $\text{base\_odd} + \text{best\_found\_gap}$ **100% smallest next prime** hai!
-
-2. **Case B (Koi bhi survivor `<= 120` prime nahi nikla):**
-   - Phase 1 aur Phase 2 prove kar dete hain ki `(base_odd, base_odd + 120]` mein koi prime nahi hai.
-   - Phir Phase 3 (`gap = 122, 124, 126, ...`) strictly ascending order mein har odd candidate ko `is_prime()` se test karta hai; pehla `True` milte hi return kar deta hai.
-
-### Search Boundaries & Assumptions
-- ML ranking window: $k \in [2, 120]$ (`MAX_CANDIDATE_OFFSET = 120`).
-- Fallback loop: Unbounded ascending search for $k \ge 122$ (Bertrand's postulate ke mutabiq $n$ aur $2n$ ke beech kam se kam ek prime hamesha hota hai).
-- Integer boundary: `build_candidate_dataset` `np.int64` use karta hai, isliye supported domain $X \le 2^{63} - 1 - 120 = 9,223,372,036,854,775,687$.
+**Boundaries:** ML ranking covers $k \in [2, 120]$ (`MAX_CANDIDATE_OFFSET = 120`); fallback is unbounded (Bertrand's postulate guarantees a prime in $(n, 2n)$); `np.int64` limits inputs to $X \le 9,223,372,036,854,775,687$.
 
 ---
 
 ## 9. Complete Numerical Walkthrough
 
-Yahan hum `uv run main.py predict 1020457` ka poora calculator-reproducible flow ek saath dekh sakte hain:
+### Small Calculator Walkthrough (`X = 31` and `X = 32`)
+1. **Input normalization:** For $X = 31$ (odd), $B = 31, \text{shift} = 0$. For $X = 32$ (even), $B = 31, \text{shift} = 1$.
+2. **Sieve (`k = 2..120`):** `31 + 2 = 33` (`3 × 11`, rejected), `31 + 4 = 35` (`5 × 7`, rejected), `31 + 6 = 37` (survives #1). Out of `60` offsets, `25` survive (`k = 6, 10, 12, 16, 22, ...`).
+3. **Features for `k = 6`:** `log_prime = ln(31) = 3.433987`, `k_over_log_prime = 6 / 3.433987 = 1.747240`, `survivor_rank = 1`, `gap_from_prev_survivor = 6`, `total_survivors_120 = 25`, `p_mod_6 = 1`, `p_mod_30 = 1`, `p_mod_210 = 31`, `cand_mod_6 = 1`, `cand_mod_30 = 7`.
+4. **ML Scoring:** `k = 6` gets $F = +7.222198 \implies \sigma(F) = \mathbf{0.999270}$ (`99.93%`, Rank #1), ahead of `k = 16` (`0.16%`) and `k = 12` (`0.04%`).
+5. **Verification:** `is_prime(37)` matches `37` directly in `SIEVE_PRIMES` and returns `True` immediately (`best_found_gap = 6`); no smaller survivor `< 6` exists.
+6. **Result:** For `X = 31`: `y_hat = 6 -> Next Prime = 37`. For `X = 32`: `y_hat = 6 - 1 = 5 -> Next Prime = 37`.
 
-1. **Input:** $X = 1020457$ (`is_prime(1020457) == True`). Since $X$ odd hai: `base_odd = 1020457`, `shift = 0`.
-2. **Candidate Generation (`k = 2..120`):** `60` even offsets generate hue (`1020459` se `1020577`).
-3. **Sieve Filtering (`45` primes `3..199`):** `48` composites reject hue; `12` survivors bache:
-   `[6, 16, 34, 42, 60, 64, 72, 84, 96, 100, 102, 120]`.
-4. **Feature Calculation (e.g., `k = 34`):**
-   - `log_prime` $= \ln(1020457) = 13.835761$
-   - `k_over_log_prime` $= 34 / 13.835761 = 2.457400$
-   - `survivor_rank` $= 3$ (`6` is #1, `16` is #2, `34` is #3)
-   - `gap_from_prev_survivor` $= 34 - 16 = 18$
-   - `total_survivors_120` $= 12$
-   - `p_mod_6 = 1`, `p_mod_30 = 7`, `p_mod_210 = 67`, `cand_mod_6 = 5`, `cand_mod_30 = 11`.
-5. **ML Scoring (`107` trees, $F_0 = -2.412079$):**
-   - `k = 6`: $F = +0.788000 \implies \sigma(F) = 0.687402$ (`68.74%`, **`ML Top-1`**)
-   - `k = 16`: $F = -1.293609 \implies \sigma(F) = 0.215243$ (`21.52%`)
-   - `k = 34`: $F = -2.667319 \implies \sigma(F) = 0.064930$ (`6.49%`)
-   - Ranked list: `[6, 16, 34, 60, 42, 64, 72, 84, 100, 102, 96, 120]`.
-6. **Miller-Rabin (`find_next_prime_hybrid` Phase 1):**
-   - `k = 6` (`1020463`): $2^{510231} \bmod 1020463 = 272133 \implies$ `False` (`769 × 1327`)
-   - `k = 16` (`1020473`): $2^{127559} \bmod 1020473 = 703210 \to 436341 \to 759252 \implies$ `False` (`331 × 3083`)
-   - `k = 34` (`1020491`): all `12` bases return `1` or `1020490` $\implies$ `True` (`best_found_gap = 34`).
-7. **Smallest-Prime Check (Phase 2):** `sorted(ranked_offsets)` mein `34` se chhote sirf `6` aur `16` hain, dono already `checked = {6, 16, 34}` mein `False` hain $\implies$ `break`.
-8. **Final Result:**
-   - `X = 1020457 (prime=True) | ML Top-1 y_hat = 6 | Hybrid Verified y_hat = 34 -> Next Prime = 1020491`
+### Summary Trace for `X = 1020457` (Connecting Sections 4–8)
+- `60` offsets $\xrightarrow{\text{Sieve}}$ `12` survivors (`6, 16, 34, ...`) $\xrightarrow{\text{ML}}$ Top-5 `[6, 16, 34, 60, 42]` (`k = 6` at `68.74%`) $\xrightarrow{\text{Miller-Rabin}}$ `1020463` (`False`), `1020473` (`False`), `1020491` (`True`) $\xrightarrow{\text{Ascending Check}}$ `34` confirmed smallest $\implies$ **`Next Prime = 1020491`**.
 
-### Other Verified Single-Input Examples (`main.py` Outputs)
+### Verified Multi-Input Results (`main.py`)
 
 | Input $X$ | `is_input_prime` | `ML Top-1 y_hat` | `Hybrid Verified y_hat` | Final `Next Prime` |
 |---:|:---:|---:|---:|---:|
@@ -654,42 +523,36 @@ Yahan hum `uv run main.py predict 1020457` ka poora calculator-reproducible flow
 
 ## 10. Mathematical Limitations, Accuracy & Discrepancies
 
-### Measured Accuracy Across Project Stages (`20,000` Unseen Test Primes: `1,020,389` to `1,299,709`)
+### Benchmark Evolution (`20,000` Unseen Test Primes: `1,020,389` to `1,299,709`)
 
 | Stage / Pipeline | MAE | RMSE | R2 Score | Exact Match % | Top-3 Hit % | Top-5 Hit % |
 |---|---:|---:|---:|---:|---:|---:|
-| 1. Baseline Random Forest (`X = Prime Number`) | `8.6688` | `11.5891` | `-0.00003` | — (stuck at `14.0299`) | — | — |
-| 2. Upgraded Regression (`HistGradientBoostingRegressor`) | `7.0643` | `10.0422` | `0.24912` | `6.99%` | — | — |
+| 1. Baseline Random Forest (`X = Prime Number`) | `8.6688` | `11.5891` | `-0.00003` | — (constant `14.0299`) | — | — |
+| 2. Feature-Engineered Regression (`HistGradientBoostingRegressor`) | `7.0643` | `10.0422` | `0.24912` | `6.99%` | — | — |
 | 3. **Pure ML Candidate Scorer `(p, k)`** | `4.4582` | `10.3267` | — | **`68.58%`** | **`96.89%`** | **`99.66%`** |
 | 4. **Hybrid (ML Ranked + Miller-Rabin)** | **`0.0000`** | **`0.0000`** | — | **`100.00%`** | — | — |
 
-### Known Limitations & Failure Cases
-1. **Sieve Filtering Limit (`<= 199`):** `SIEVE_PRIMES` `199` par rukta hai; isliye jin composites ke saare factors `> 199` hon (`1020463 = 769 × 1327`), unhe sieve filter nahi kar pata.
-2. **Pure ML Limitations (`31.42%` misses on test set):**
-   - ML primes ko factorize nahi kar sakti (`> 199` factors).
-   - Training `1,299,709` (`log_prime ≈ 14.08`) tak hai; bahut bade numbers (`X >> 1.3M`, jaise `9999991`) par Pure ML accuracy girti hai.
-   - `MAX_CANDIDATE_OFFSET = 120` ke bahar Pure ML Top-1 kabhi predict nahi kar sakti.
-   - Model sirf `Prime Number > 2` par train hua hai, isliye non-prime `X` par `ML Top-1` approximation kam reliable ho sakta hai (Hybrid final prime ko phir bhi sahi kar deta hai).
-3. **`np.int64` Overflow & Float64 Precision Boundary:**
-   - `build_candidate_dataset` inputs ko `np.int64` mein cast karta hai ([main.py](main.py#L75)). Agar $X > 2^{63} - 1 - 120$ (`9,223,372,036,854,775,687`), toh `primes[:, None] + CANDIDATE_OFFSETS[None, :]` overflow/wrap hoga ya `OverflowError` aayega.
-   - `np.log(kept_primes)` `float64` (`53`-bit mantissa, `~9 × 10^15`) use karta hai, jiske upar `log_prime` mein negligible rounding hoti hai (`is_prime` phir bhi exact Python `int` par chalta hai).
-4. **Miller-Rabin Range:** `12` bases $n < 3.317 \times 10^{24}$ tak **100% deterministic** hain; theoretical `> 3.317 × 10^24` par yeh probabilistic ban jayega (though `np.int64` usse pehle hi limit laga deta hai).
-5. **Theoretical Zero-Survivor Edge Case:** Agar kisi extreme number ke aage `2..120` mein saare `60` candidates `<= 199` primes se kat jayein (`ranked_offsets = []`), toh `find_next_prime_hybrid` safe tarike se Phase 3 fallback (`122, 124, ...`) se exact next prime dhoondh leta hai.
+### Known Mathematical & Engineering Limitations
+1. **Sieve Limit (`<= 199`):** Composites whose prime factors are all `> 199` (like `769 × 1327`) pass the sieve.
+2. **Pure ML Limits (`31.42%` misses):** ML cannot factor large composites, was only trained up to `1,299,709` (`log_prime ≈ 14.08`, so accuracy drops at scales like `9,999,991`), never ranks `> 120` in Top-1, and is uncalibrated for non-prime inputs.
+3. **`np.int64` Overflow & `float64` Precision:** `build_candidate_dataset` casts to `np.int64` ([main.py](main.py#L75)), so $X > 2^{63} - 1 - 120$ (`9,223,372,036,854,775,687`) overflows; above $2^{53}$ ($9 \times 10^{15}$), `np.log` rounds `log_prime` slightly while `is_prime` keeps exact Python `int`.
+4. **Miller-Rabin Domain:** Deterministic up to $3.317 \times 10^{24}$ (well beyond `np.int64`).
+5. **Zero-Survivor Edge Case:** If all `60` candidates in `2..120` are divisible by primes `<= 199` (`ranked_offsets = []`), Phase 3 fallback (`gap = 122, 124, ...`) still finds the exact prime.
 
-### Code vs Earlier Notes — Verified Corrections
-- **Tree Count (`107` vs `150`):** `main.py` mein `max_iter = 150` set hai, par `early_stopping = 'auto'` default hone ki wajah se `model.joblib` exactly **`n_iter_ = 107` trees** par stop hua.
-- **`X = 1020431` Correction:** Purane multi-class setup mein `1020431` par `ML Top-1 = 12` tha; current `(p, k)` sieve pipeline mein `1020443 = 79 × 12917` pehle hi sieve mein reject ho jata hai, isliye current `ML Top-1` bhi **`20`** hi hai (`Next Prime = 1020451`).
+### Code vs. Earlier Documentation Discrepancies Corrected
+- **Actual Tree Count (`107` vs `150`):** `max_iter = 150` is configured, but `early_stopping = 'auto'` halted training at **`n_iter_ = 107` trees**.
+- **`X = 1020431` Correction:** Earlier notes cited `ML Top-1 = 12` from the legacy multi-class model and misstated `1020443`'s factorization. In reality, `1020443 = 79 × 12917` is filtered by `79` in the sieve, so the current model predicts **`ML Top-1 = 20`**, matching `Hybrid = 20 -> 1020451`.
 
 ---
 
 ## 11. Project Structure, Installation & Run Commands
 
-### Project Files
-- [main.py](main.py) — Training, evaluation, candidate feature builder, Miller-Rabin verifier, equation viewer, and CLI.
+### Files
+- [main.py](main.py) — Training, evaluation, candidate features, Miller-Rabin verifier, equation viewer, and CLI.
 - `first_100000_prime_numbers_and_differences.xlsx` — Dataset (`100,000` primes from `2` to `1,299,709`).
 - [pyproject.toml](pyproject.toml) & `uv.lock` — Dependencies (`numpy>=2.4.6`, `pandas>=3.1.2`, `openpyxl>=3.1.5`, `scikit-learn>=1.9.1`, Python `>=3.11`).
-- [.gitignore](.gitignore) — Excludes `.venv/`, `model.joblib`, aur unused local files (`first_1000_prime_numbers_and_differences.xlsx`) from Git.
-- `model.joblib` *(auto-generated)* — Saved model bundle (`classifier`, `surrogate_linear`, `tree_rules`, `feature_names`, `importances`).
+- [.gitignore](.gitignore) — Excludes `.venv/`, `model.joblib`, and `first_1000_prime_numbers_and_differences.xlsx`.
+- `model.joblib` *(auto-generated)* — Saved model bundle created on first training run.
 
 ### Installation
 
@@ -719,10 +582,10 @@ pip install numpy pandas openpyxl scikit-learn
 *(If using `venv + pip`, replace `uv run main.py` with `python main.py`.)*
 
 ```powershell
-# 1. Default run (trains model, evaluates on 20k unseen primes, saves model.joblib, runs examples):
+# 1. Default run (train, evaluate on 20k unseen primes, save model.joblib, show examples):
 uv run main.py
 
-# 2. Explicitly train & evaluate the model:
+# 2. Explicitly train & evaluate:
 uv run main.py train
 
 # 3. Predict the next prime for any integer X:
@@ -734,7 +597,7 @@ uv run main.py predict 9999991
 # 4. Inspect model equations, raw surrogate weights, feature importances & tree rules:
 uv run main.py equation
 
-# 5. Interactive mode (keep entering integers X; type 'q' to exit):
+# 5. Start interactive mode (enter integers repeatedly; type 'q' to quit):
 uv run main.py interactive
 
 # 6. Show CLI help:
